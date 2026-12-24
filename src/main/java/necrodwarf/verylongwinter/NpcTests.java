@@ -1,0 +1,109 @@
+package necrodwarf.verylongwinter;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(VeryLongWinter.MODID)
+@PrefixGameTestTemplate(false)
+public final class NpcTests {
+    private static final BlockPos BASE = new BlockPos(2, 1, 2);
+
+    private static WinterNpc setup(GameTestHelper test) {
+        test.setBlock(BASE, Blocks.STONE);
+        test.setBlock(BASE.east(), Blocks.STONE);
+        test.setBlock(BASE.east().above(), Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
+        return test.spawn(WinterNpc.TYPE.get(), BASE.above());
+    }
+
+    @GameTest(template = "snow_walk")
+    public static void walkToLever(GameTestHelper test) {
+        for (int x = 1; x <= 5; x++) test.setBlock(new BlockPos(x, 1, 2), Blocks.STONE);
+        var pos = new BlockPos(5, 2, 2);
+        test.setBlock(pos, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
+        var npc = test.spawn(WinterNpc.TYPE.get(), new BlockPos(1, 2, 2));
+        npc.pose(WinterNpc.Stance.SIT);
+        npc.travel(test.absolutePos(pos), true);
+        test.succeedWhen(() -> {
+            test.assertTrue(npc.stance() == WinterNpc.Stance.STAND, "still seated");
+            test.assertTrue(test.getBlockState(pos).getValue(LeverBlock.POWERED), "failed to approach lever");
+        });
+    }
+
+    @GameTest(template = "snow_walk")
+    public static void playerGreeting(GameTestHelper test) {
+        var npc = setup(test);
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(npc.position().add(0, 0, 1));
+        npc.interact(player, InteractionHand.MAIN_HAND);
+        test.assertTrue(npc.action() == WinterNpc.Action.SPEAK, "no greeting");
+        long start = npc.started();
+        test.runAfterDelay(5, () -> {
+            npc.interact(player, InteractionHand.MAIN_HAND);
+            test.assertTrue(npc.started() == start, "interrupted speech");
+        });
+        test.runAfterDelay(100, () -> {
+            test.assertTrue(npc.action() == WinterNpc.Action.LISTEN, "no listening pause");
+            npc.interact(player, InteractionHand.MAIN_HAND);
+            test.assertTrue(npc.action() == WinterNpc.Action.SPEAK, "no second line");
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "snow_walk")
+    public static void operateLever(GameTestHelper test) {
+        var npc = setup(test);
+        var pos = BASE.east().above();
+        test.assertTrue(npc.travel(test.absolutePos(pos), true), "lever rejected");
+        test.runAfterDelay(6, () -> {
+            test.assertTrue(npc.action() == WinterNpc.Action.REACH, "no reach");
+            test.assertTrue(!test.getBlockState(pos).getValue(LeverBlock.POWERED), "too early");
+        });
+        test.runAfterDelay(35, () -> {
+            test.assertTrue(test.getBlockState(pos).getValue(LeverBlock.POWERED), "lever not powered");
+            test.assertTrue(npc.action() == WinterNpc.Action.IDLE, "no recovery");
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "snow_walk")
+    public static void changedLever(GameTestHelper test) {
+        var npc = setup(test);
+        var pos = BASE.east().above();
+        npc.travel(test.absolutePos(pos), true);
+        test.runAfterDelay(6, () -> test.setBlock(pos, test.getBlockState(pos).cycle(LeverBlock.POWERED)));
+        test.runAfterDelay(25, () -> {
+            test.assertTrue(test.getBlockState(pos).getValue(LeverBlock.POWERED), "player change undone");
+            test.assertTrue(npc.action() == WinterNpc.Action.IDLE, "task still running");
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "snow_walk")
+    public static void conversation(GameTestHelper test) {
+        var speaker = setup(test);
+        test.setBlock(BASE.west(), Blocks.STONE);
+        var listener = test.spawn(WinterNpc.TYPE.get(), BASE.west().above());
+        listener.pose(WinterNpc.Stance.SIT);
+        CompoundTag tag = new CompoundTag();
+        listener.addAdditionalSaveData(tag);
+        listener.pose(WinterNpc.Stance.STAND);
+        listener.readAdditionalSaveData(tag);
+        test.assertTrue(listener.stance() == WinterNpc.Stance.SIT && listener.getBbHeight() < 1.5, "lost seat");
+        speaker.speak(Component.literal("Добрый вечер."), listener);
+        test.assertTrue(listener.action() == WinterNpc.Action.LISTEN && speaker.action() == WinterNpc.Action.SPEAK, "roles");
+        test.runAfterDelay(55, () -> {
+            test.assertTrue(listener.action() == WinterNpc.Action.IDLE && speaker.action() == WinterNpc.Action.IDLE, "speech stuck");
+            test.succeed();
+        });
+    }
+}

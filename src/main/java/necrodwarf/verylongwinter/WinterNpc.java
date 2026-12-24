@@ -1,0 +1,236 @@
+package necrodwarf.verylongwinter;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.*;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.UUID;
+import java.util.function.Supplier;
+
+public final class WinterNpc extends PathfinderMob {
+    private static final DeferredRegister<EntityType<?>> TYPES =
+            DeferredRegister.create(Registries.ENTITY_TYPE, VeryLongWinter.MODID);
+    public static final Supplier<EntityType<WinterNpc>> TYPE = TYPES.register("npc", () ->
+            EntityType.Builder.of(WinterNpc::new, MobCategory.CREATURE).sized(.65F, 2F)
+                    .eyeHeight(1.65F).clientTrackingRange(10).build("verylongwinter:npc"));
+
+    public static void register(IEventBus bus) {
+        TYPES.register(bus);
+        bus.addListener((EntityAttributeCreationEvent event) -> event.put(TYPE.get(),
+                Mob.createMobAttributes().add(Attributes.MOVEMENT_SPEED, .24).build()));
+    }
+
+    public enum Role { KEEPER, HUNTER }
+    public enum Stance { STAND, SIT, BOW }
+    public enum Action { IDLE, WALK, LISTEN, SPEAK, REACH, WAVE }
+    private static final EntityDataAccessor<Integer> ROLE = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> STANCE = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> ACTION = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Long> START = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.LONG);
+    private BlockPos destination;
+    private BlockState expected;
+    private int remaining;
+    private LivingEntity partner;
+    private UUID lastVisitor;
+    private int line;
+
+    public WinterNpc(EntityType<? extends WinterNpc> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+    }
+
+    @Override protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 5));
+        goalSelector.addGoal(2, new RandomLookAroundGoal(this));
+    }
+
+    @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
+        super.defineSynchedData(data);
+        data.define(ROLE, 0).define(STANCE, 0).define(ACTION, 0).define(START, 0L);
+    }
+
+    public Role role() { return Role.values()[entityData.get(ROLE)]; }
+    public Stance stance() { return Stance.values()[entityData.get(STANCE)]; }
+    public Action action() { return Action.values()[entityData.get(ACTION)]; }
+    public long started() { return entityData.get(START); }
+
+    @Override public Component getTypeName() {
+        return Component.translatable(role() == Role.HUNTER ? "entity.verylongwinter.hunter" : "entity.verylongwinter.npc");
+    }
+
+    @Override public EntityDimensions getDefaultDimensions(Pose pose) {
+        var size = super.getDefaultDimensions(pose);
+        return switch (stance()) {
+            case STAND -> size;
+            case SIT -> size.scale(1, .68F);
+            case BOW -> size.scale(1, .87F);
+        };
+    }
+
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key == STANCE) refreshDimensions();
+    }
+
+    public void pose(Stance stance) {
+        stopTask();
+        entityData.set(STANCE, stance.ordinal());
+    }
+
+    private void begin(Action action, int ticks) {
+        entityData.set(ACTION, action.ordinal());
+        entityData.set(START, level().getGameTime());
+        remaining = ticks;
+    }
+
+    public void stopTask() {
+        if (partner instanceof WinterNpc other && other.partner == this && other.action() == Action.LISTEN) {
+            other.partner = null;
+            other.begin(Action.IDLE, 0);
+        }
+        getNavigation().stop();
+        partner = null;
+        expected = null;
+        destination = null;
+        begin(Action.IDLE, 0);
+    }
+
+    public void wave() {
+        stopTask();
+        begin(Action.WAVE, 34);
+    }
+
+    public void speak(Component words, LivingEntity listener) {
+        stopTask();
+        partner = listener;
+        int duration = Math.clamp(words.getString().length() * 2, 45, 160);
+        begin(Action.SPEAK, duration);
+        if (listener instanceof WinterNpc other && other.action() == Action.IDLE) {
+            other.partner = this;
+            other.begin(Action.LISTEN, duration);
+        }
+        var message = Component.translatable("chat.type.text", getDisplayName(), words);
+        for (Player player : level().players()) {
+            if (distanceToSqr(player) <= 144) player.displayClientMessage(message, false);
+        }
+    }
+
+    @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (!level().isClientSide && (action() == Action.IDLE || action() == Action.LISTEN && partner == player)
+                && hasLineOfSight(player)) {
+            if (!player.getUUID().equals(lastVisitor)) line = 0;
+            lastVisitor = player.getUUID();
+            String key = role() == Role.HUNTER ? "hunter" : "keeper";
+            speak(Component.translatable("verylongwinter." + key + "." + line), player);
+            line = (line + 1) % 3;
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
+    public boolean travel(BlockPos pos, boolean use) {
+        if (!level().isLoaded(pos) || !pos.closerToCenterThan(position(), 32)) return false;
+        BlockState state = level().getBlockState(pos);
+        if (use && !(state.getBlock() instanceof LeverBlock || state.getBlock() instanceof BellBlock
+                || state.getBlock() instanceof DoorBlock door && door.type().canOpenByHand())) return false;
+        pose(Stance.STAND);
+        destination = pos.immutable();
+        expected = use ? state : null;
+        begin(Action.WALK, 300);
+        return true;
+    }
+
+    private boolean reachable() {
+        Vec3 center = Vec3.atCenterOf(destination);
+        if (getEyePosition().distanceToSqr(center) > 5.76) return false;
+        var hit = level().clip(new ClipContext(getEyePosition(), center, ClipContext.Block.OUTLINE,
+                ClipContext.Fluid.NONE, this));
+        return hit.getBlockPos().equals(destination);
+    }
+
+    private void activate() {
+        if (!reachable()) return;
+        if (expected.getBlock() instanceof LeverBlock lever) {
+            lever.pull(expected, level(), destination, null);
+        } else if (expected.getBlock() instanceof DoorBlock door) {
+            door.setOpen(this, level(), expected, destination, !expected.getValue(DoorBlock.OPEN));
+        } else if (expected.getBlock() instanceof BellBlock bell) {
+            bell.attemptToRing(this, level(), destination, getDirection());
+        }
+    }
+
+    @Override protected void customServerAiStep() {
+        super.customServerAiStep();
+        if (action() == Action.IDLE) return;
+        if (partner != null) {
+            if (!partner.isAlive() || partner.level() != level() || distanceToSqr(partner) > 144) {
+                stopTask();
+                return;
+            }
+            getLookControl().setLookAt(partner, 30, 30);
+        }
+        if (destination != null) {
+            if (!level().isLoaded(destination) || expected != null && level().getBlockState(destination) != expected) {
+                stopTask();
+                return;
+            }
+            Vec3 center = Vec3.atCenterOf(destination);
+            getLookControl().setLookAt(center.x, center.y, center.z, 30, 30);
+            if (action() == Action.WALK) {
+                if (expected != null && reachable()) {
+                    getNavigation().stop();
+                    begin(Action.REACH, 24);
+                    return;
+                }
+                if (expected == null && position().distanceToSqr(Vec3.atBottomCenterOf(destination)) < .81) {
+                    stopTask();
+                    return;
+                }
+                if (remaining % 20 == 0) getNavigation().moveTo(center.x, destination.getY(), center.z, 1);
+            } else if (remaining == 12) {
+                activate();
+                destination = null;
+                expected = null;
+            }
+        }
+        if (--remaining <= 0) {
+            if (action() == Action.SPEAK && partner instanceof Player) begin(Action.LISTEN, 80);
+            else stopTask();
+        }
+    }
+
+    @Override public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putString("Role", role().name());
+        tag.putString("Stance", stance().name());
+    }
+
+    @Override public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        stopTask();
+        entityData.set(ROLE, Role.HUNTER.name().equalsIgnoreCase(tag.getString("Role")) ? 1 : 0);
+        for (Stance value : Stance.values()) {
+            if (value.name().equalsIgnoreCase(tag.getString("Stance"))) pose(value);
+        }
+    }
+}
+
