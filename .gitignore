@@ -1,0 +1,33 @@
+# OS and local instructions
+.DS_Store
+Thumbs.db
+/AGENTS.md
+
+# Gradle and NeoForge
+/.gradle/
+/build/
+/run/
+/run-data/
+/logs/
+/crash-reports/
+/src/generated/resources/.cache/
+
+# Model generator outputs
+/models/preview.png
+/models/kerosene_flask.png
+__pycache__/
+
+# IDE
+/out/
+/.idea/
+/.vscode/
+/.settings/
+/.classpath
+/.project
+/bin/
+*.iml
+
+# JVM crash dumps
+hs_err_pid*
+replay_pid*
+*.hprof

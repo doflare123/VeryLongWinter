@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/template_lantern",
+  "textures": {
+    "lantern": "verylongwinter:item/oil_lamp_out"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "necrodwarf.verylongwinter.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "SnowChangeMixin",
+    "SnowLandingMixin",
+    "SnowSpeedMixin",
+    "SnowCollisionMixin"
+  ],
+  "client": [
+    "NightSkyMixin",
+    "SnowLightMixin",
+    "SnowPoseMixin",
+    "SnowCameraMixin",
+    "FirstPersonMixin",
+    "NightLightMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}
+

@@ -1,0 +1,15 @@
+{
+  "stages": [
+    {"type":"veil:blit", "shader":"verylongwinter:lighting", "in":"minecraft:main", "out":"lights"},
+    {"type":"veil:blit", "shader":"verylongwinter:winter", "in":"minecraft:main"}
+  ],
+  "framebuffers": {
+    "lights": {
+      "width":"q.screen_width / 2.0", "height":"q.screen_height / 2.0",
+      "depth":false, "format":"RGBA16F"
+    }
+  },
+  "textures": {
+    "LightDelta":{"type":"framebuffer", "name":"lights"}
+  }
+}

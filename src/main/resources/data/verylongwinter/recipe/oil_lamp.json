@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:lantern"
+    },
+    {
+      "item": "minecraft:iron_nugget"
+    },
+    {
+      "item": "verylongwinter:kerosene_flask"
+    }
+  ],
+  "result": {
+    "id": "verylongwinter:oil_lamp"
+  }
+}

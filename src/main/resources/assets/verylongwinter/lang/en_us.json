@@ -1,0 +1,17 @@
+{
+  "verylongwinter.wind": "Wind howls",
+  "verylongwinter.on": "Winter enabled",
+  "verylongwinter.off": "Winter disabled",
+  "item.verylongwinter.oil_lamp": "Kerosene lantern",
+  "item.verylongwinter.kerosene_flask": "Kerosene flask",
+  "verylongwinter.fuel": "Fuel for %s min %s s",
+  "verylongwinter.lamp.description": "A small wick sheltered behind glass.",
+  "verylongwinter.burning": "Lit",
+  "verylongwinter.unlit": "Unlit",
+  "verylongwinter.flask.description": "A tin flask in a leather sleeve.",
+  "verylongwinter.flask.capacity": "One refill gives %s min of light",
+  "verylongwinter.toggle": "%s + %s to light or extinguish",
+  "verylongwinter.pair": "Hold the lantern and flask in opposite hands.",
+  "verylongwinter.refill": "Hold %s for %s s to refuel.",
+  "verylongwinter.empty": "Out of kerosene"
+}

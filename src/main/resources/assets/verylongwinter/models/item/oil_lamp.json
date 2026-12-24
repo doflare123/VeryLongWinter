@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/lantern",
+  "overrides": [
+    {
+      "predicate": {
+        "verylongwinter:out": 1
+      },
+      "model": "verylongwinter:item/oil_lamp_out"
+    }
+  ]
+}

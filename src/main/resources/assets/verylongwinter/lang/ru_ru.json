@@ -1,0 +1,17 @@
+{
+  "verylongwinter.wind": "Ветер завывает",
+  "verylongwinter.on": "Метель включена",
+  "verylongwinter.off": "Метель выключена",
+  "item.verylongwinter.oil_lamp": "Керосиновый фонарь",
+  "item.verylongwinter.kerosene_flask": "Фляга с керосином",
+  "verylongwinter.fuel": "Керосина на %s мин %s с",
+  "verylongwinter.lamp.description": "Стекло бережёт огонёк от ветра.",
+  "verylongwinter.burning": "Фонарь горит",
+  "verylongwinter.unlit": "Фонарь погашен",
+  "verylongwinter.flask.description": "Жестяная фляга в кожаном чехле.",
+  "verylongwinter.flask.capacity": "Одна заправка на %s мин света",
+  "verylongwinter.toggle": "%s + %s — зажечь или погасить",
+  "verylongwinter.pair": "Возьмите фонарь и флягу в разные руки.",
+  "verylongwinter.refill": "Для заправки удерживайте %s (%s с).",
+  "verylongwinter.empty": "Керосин кончился"
+}
