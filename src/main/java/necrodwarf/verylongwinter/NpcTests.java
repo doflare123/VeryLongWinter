@@ -5,8 +5,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -40,25 +38,39 @@ public final class NpcTests {
     }
 
     @GameTest(template = "snow_walk")
-    public static void playerGreeting(GameTestHelper test) {
-        var npc = setup(test);
-        var player = test.makeMockPlayer(GameType.SURVIVAL);
-        player.setPos(npc.position().add(0, 0, 1));
-        npc.interact(player, InteractionHand.MAIN_HAND);
-        test.assertTrue(npc.action() == WinterNpc.Action.SPEAK, "no greeting");
-        long start = npc.started();
-        test.runAfterDelay(5, () -> {
-            npc.interact(player, InteractionHand.MAIN_HAND);
-            test.assertTrue(npc.started() == start, "interrupted speech");
-        });
-        test.runAfterDelay(100, () -> {
-            test.assertTrue(npc.action() == WinterNpc.Action.LISTEN, "no listening pause");
-            npc.interact(player, InteractionHand.MAIN_HAND);
-            test.assertTrue(npc.action() == WinterNpc.Action.SPEAK, "no second line");
-            test.succeed();
-        });
+    public static void dialoguePause(GameTestHelper test) {
+        var journal = new CompoundTag();
+        var story = new Dialogue(WinterNpc.Role.KEEPER, new CompoundTag(), journal);
+        for (int i = 0; i < 55; i++) story.tick();
+        story.paused = true;
+        for (int i = 0; i < 100; i++) story.tick();
+        test.assertTrue(story.remaining() == 1 && !story.advance(-2), "timer ran while reading");
+        story.paused = false;
+        story.tick();
+        test.assertTrue(story.advance(-2) && !story.advance(-2), "automatic cue repeated");
+        while (story.remaining() > 0) story.tick();
+        test.assertTrue(story.advance(-1) && story.step().action() == WinterNpc.Action.WAVE, "gesture");
+        while (story.remaining() > 0) story.tick();
+        test.assertTrue(story.advance(-2), "gesture did not finish");
+        while (story.remaining() > 0) story.tick();
+        story.paused = true;
+        test.assertTrue(!story.advance(0), "reply while reading");
+        var saved = story.progress.copy();
+        for (int answer = 0; answer < 2; answer++) {
+            var notes = new CompoundTag();
+            var restored = new Dialogue(WinterNpc.Role.KEEPER, saved.copy(), notes);
+            test.assertTrue(restored.step().answers().size() == 2 && !restored.advance(-1), "choice lost");
+            test.assertTrue(restored.advance(answer), "choice rejected");
+            while (!restored.progress.getBoolean("done")) {
+                while (restored.remaining() > 0) restored.tick();
+                test.assertTrue(restored.advance(-1), "branch blocked");
+            }
+            var loaded = new Dialogue(WinterNpc.Role.KEEPER, restored.progress.copy(), notes);
+            test.assertTrue(!loaded.advance(-1) && notes.size() == 1, "duplicate note");
+            test.assertTrue(notes.contains(answer == 0 ? "keeper.boots" : "keeper.crossing"), "wrong branch");
+        }
+        test.succeed();
     }
-
     @GameTest(template = "snow_walk")
     public static void operateLever(GameTestHelper test) {
         var npc = setup(test);

@@ -1,4 +1,8 @@
 {
+  "key.categories.verylongwinter": "Very Long Winter",
+  "key.verylongwinter.talk": "Заговорить с персонажем",
+  "key.verylongwinter.history": "История разговора",
+  "key.verylongwinter.journal": "Путевой журнал",
   "entity.verylongwinter.npc": "Старик",
   "entity.verylongwinter.hunter": "Охотник",
   "verylongwinter.keeper.0": "Поди сюда, за порогом не стой.",

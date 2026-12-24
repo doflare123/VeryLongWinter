@@ -53,7 +53,7 @@ public final class NpcRenderer extends MobRenderer<WinterNpc, NpcRenderer.Model>
 
         @Override public void setupAnim(WinterNpc npc, float stride, float speed, float age, float yaw, float pitch) {
             root.getAllParts().forEach(ModelPart::resetPose);
-            float t = Math.max(0, npc.level().getGameTime() - npc.started() + age - npc.tickCount);
+            float t = npc.frozen() >= 0 ? npc.frozen() : Math.max(0, npc.level().getGameTime() - npc.started() + age - npc.tickCount);
             boolean hunter = npc.role() == WinterNpc.Role.HUNTER;
             float breath = Mth.sin((age + npc.getId() * 7) * (hunter ? .085F : .065F));
             float step = Mth.cos(stride * .6662F) * speed;
@@ -119,4 +119,3 @@ public final class NpcRenderer extends MobRenderer<WinterNpc, NpcRenderer.Model>
         }
     }
 }
-

@@ -43,7 +43,7 @@ public final class SnowEscape {
         pressedAt = -1;
     }
 
-    private static boolean locked() {
+    static boolean locked() {
         var player = Minecraft.getInstance().player;
         return player != null && player.isAlive() && (owner == player || player.hasData(VeryLongWinter.POCKET));
     }

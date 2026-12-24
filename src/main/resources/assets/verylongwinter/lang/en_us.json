@@ -1,4 +1,8 @@
 {
+  "key.categories.verylongwinter": "Very Long Winter",
+  "key.verylongwinter.talk": "Talk to character",
+  "key.verylongwinter.history": "Conversation history",
+  "key.verylongwinter.journal": "Travel journal",
   "entity.verylongwinter.npc": "Old man",
   "entity.verylongwinter.hunter": "Hunter",
   "verylongwinter.keeper.0": "Come in. Don't linger on the threshold.",

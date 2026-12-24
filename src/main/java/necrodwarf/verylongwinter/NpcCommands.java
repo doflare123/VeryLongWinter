@@ -20,7 +20,7 @@ import static net.minecraft.commands.Commands.*;
 @EventBusSubscriber(modid = VeryLongWinter.MODID)
 public final class NpcCommands {
     private static WinterNpc npc(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        if (EntityArgument.getEntity(ctx, "npc") instanceof WinterNpc npc && npc.isAlive()
+        if (EntityArgument.getEntity(ctx, "npc") instanceof WinterNpc npc && npc.isAlive() && !Conversations.busy(npc)
                 && npc.level() == ctx.getSource().getLevel()) return npc;
         throw new SimpleCommandExceptionType(Component.translatable("verylongwinter.invalid_npc")).create();
     }

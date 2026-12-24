@@ -3,6 +3,7 @@ package necrodwarf.verylongwinter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
 import net.minecraft.world.InteractionHand;
@@ -22,7 +23,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-import java.util.UUID;
+
 import java.util.function.Supplier;
 
 public final class WinterNpc extends PathfinderMob {
@@ -45,12 +46,12 @@ public final class WinterNpc extends PathfinderMob {
     private static final EntityDataAccessor<Integer> STANCE = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ACTION = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Long> START = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Integer> FROZEN = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
     private BlockPos destination;
     private BlockState expected;
     private int remaining;
     private LivingEntity partner;
-    private UUID lastVisitor;
-    private int line;
+    private boolean inScene;
 
     public WinterNpc(EntityType<? extends WinterNpc> type, Level level) {
         super(type, level);
@@ -65,7 +66,7 @@ public final class WinterNpc extends PathfinderMob {
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
         super.defineSynchedData(data);
-        data.define(ROLE, 0).define(STANCE, 0).define(ACTION, 0).define(START, 0L);
+        data.define(ROLE, 0).define(STANCE, 0).define(ACTION, 0).define(START, 0L).define(FROZEN, -1);
     }
 
     public Role role() { return Role.values()[entityData.get(ROLE)]; }
@@ -103,6 +104,8 @@ public final class WinterNpc extends PathfinderMob {
     }
 
     public void stopTask() {
+        inScene = false;
+        entityData.set(FROZEN, -1);
         if (partner instanceof WinterNpc other && other.partner == this && other.action() == Action.LISTEN) {
             other.partner = null;
             other.begin(Action.IDLE, 0);
@@ -124,7 +127,7 @@ public final class WinterNpc extends PathfinderMob {
         partner = listener;
         int duration = Math.clamp(words.getString().length() * 2, 45, 160);
         begin(Action.SPEAK, duration);
-        if (listener instanceof WinterNpc other && other.action() == Action.IDLE) {
+        if (listener instanceof WinterNpc other && other.action() == Action.IDLE && !other.inScene) {
             other.partner = this;
             other.begin(Action.LISTEN, duration);
         }
@@ -134,19 +137,26 @@ public final class WinterNpc extends PathfinderMob {
         }
     }
 
-    @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
-        if (!level().isClientSide && (action() == Action.IDLE || action() == Action.LISTEN && partner == player)
-                && hasLineOfSight(player)) {
-            if (!player.getUUID().equals(lastVisitor)) line = 0;
-            lastVisitor = player.getUUID();
-            String key = role() == Role.HUNTER ? "hunter" : "keeper";
-            speak(Component.translatable("verylongwinter." + key + "." + line), player);
-            line = (line + 1) % 3;
-        }
-        return InteractionResult.sidedSuccess(level().isClientSide);
+    public int frozen() { return entityData.get(FROZEN); }
+
+    void playScene(Player player, Action action, int elapsed, int ticks) {
+        stopTask();
+        partner = player;
+        inScene = true;
+        begin(ticks == 0 ? Action.IDLE : action, ticks);
+        entityData.set(START, level().getGameTime() - elapsed);
     }
 
+    void freezeScene(boolean paused, int elapsed) {
+        if (!paused) entityData.set(START, level().getGameTime() - elapsed);
+        entityData.set(FROZEN, paused ? elapsed : -1);
+    }
+
+    @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (player instanceof ServerPlayer serverPlayer) Conversations.open(serverPlayer, this);
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
     public boolean travel(BlockPos pos, boolean use) {
         if (!level().isLoaded(pos) || !pos.closerToCenterThan(position(), 32)) return false;
         BlockState state = level().getBlockState(pos);
@@ -180,6 +190,10 @@ public final class WinterNpc extends PathfinderMob {
 
     @Override protected void customServerAiStep() {
         super.customServerAiStep();
+        if (inScene) {
+            getLookControl().setLookAt(partner, 30, 30);
+            return;
+        }
         if (action() == Action.IDLE) return;
         if (partner != null) {
             if (!partner.isAlive() || partner.level() != level() || distanceToSqr(partner) > 144) {
@@ -233,4 +247,3 @@ public final class WinterNpc extends PathfinderMob {
         }
     }
 }
-
