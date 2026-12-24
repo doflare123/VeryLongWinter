@@ -1,6 +1,9 @@
 package necrodwarf.verylongwinter.client;
 
 import com.mojang.math.Axis;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.item.ItemStack;
 import necrodwarf.verylongwinter.OilLamp;
 import necrodwarf.verylongwinter.VeryLongWinter;
 import net.minecraft.client.Minecraft;
@@ -63,6 +66,7 @@ public final class LampHands {
     public static void render(RenderHandEvent event) {
         Minecraft mc = Minecraft.getInstance();
         var player = mc.player;
+        if (SnowEscape.renderHands(event)) return;
         var stack = event.getItemStack();
         boolean flask = stack.is(OilLamp.FLASK.get());
         if (player == null || !(flask || stack.is(OilLamp.LAMP.get()) || stack.is(Items.LANTERN))) return;
@@ -110,14 +114,19 @@ public final class LampHands {
             pose.scale(.60f, .60f, .60f);
             pose.translate(0, -2f / 16, 0);
         }
+        drawItem(stack, pose, buffers, event.getPackedLight());
+        pose.popPose();
+    }
+
+    static void drawItem(ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light) {
+        Minecraft mc = Minecraft.getInstance();
         if (stack.is(Items.LANTERN)) {
             pose.translate(-.5f, -.5f, -.5f);
             mc.getBlockRenderer().renderSingleBlock(Blocks.LANTERN.defaultBlockState(), pose, buffers,
                     LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         } else {
-            mc.getItemRenderer().renderStatic(stack, ItemDisplayContext.NONE, lit ? LightTexture.FULL_BRIGHT : light,
-                    OverlayTexture.NO_OVERLAY, pose, buffers, player.level(), 0);
+            mc.getItemRenderer().renderStatic(stack, ItemDisplayContext.NONE, OilLamp.lit(stack) ? LightTexture.FULL_BRIGHT : light,
+                    OverlayTexture.NO_OVERLAY, pose, buffers, mc.level, 0);
         }
-        pose.popPose();
     }
 }

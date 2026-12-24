@@ -8,6 +8,7 @@ uniform vec4 LampColor[24];
 uniform ivec4 SolidRows[128];
 uniform vec3 GridEye;
 uniform vec2 FogBounds;
+uniform vec2 SnowOffset;
 
 // Traverse the blocks between the visible surface and the emitter. Stop at
 // the emitter's own cell, including for full cubes such as redstone lamps.
@@ -87,16 +88,36 @@ vec3 illuminate(vec3 base, vec3 surface) {
         float size = LampColor[i].w;
         if (size != 0.0 && along > 0.0 && along < distanceToSurface + 0.65) {
             bool glass = size < 0.0;
-            // A lamp remains visible after the surrounding timber has faded into fog.
             float opticalDepth = max(0.0, lampDistance - FogBounds.x) / fogLength;
-            float radius = abs(size) * (glass ? 1.55 : 1.0) + lampDistance * 0.012;
             vec3 offset = lamp - along * ray;
-            float d = dot(offset, offset) / (radius * radius);
-            float falloff = exp(-0.64 * opticalDepth) * (1.0 - smoothstep(21.0, 28.0, lampDistance))
+            float d2 = dot(offset, offset);
+            float radius = abs(size) * (glass ? 1.35 : 1.0);
+            float fadeOut = (1.0 - smoothstep(21.0, 28.0, lampDistance))
                           * (1.0 - smoothstep(0.18, 0.65, along - distanceToSurface));
-            float haze = (glass ? 0.29 : 0.17) * exp(-0.54 * d);
-            float core = 0.74 * exp(-6.0 * d) + 0.80 * exp(-22.0 * d);
-            glow += color * falloff * (haze + core);
+            float d = d2 / (radius * radius);
+            float direct = (0.62 * exp(-4.0 * d) + (glass ? 0.19 : 0.09) * exp(-0.45 * d))
+                         * exp(-1.25 * opticalDepth);
+            float scatter = 0.0;
+            float gust = RiverView.w;
+            float reach = range * (0.42 + 0.34 * gust);
+            if (Submerged == 0 && d2 < reach * reach && distanceToSurface > FogBounds.x) {
+                // Integrate 1/(r² + source width²) along the visible part of the ray.
+                // The clear foreground under a roof contributes no blowing snow.
+                float halfChord = sqrt(reach * reach - d2);
+                float lo = max(-halfChord, FogBounds.x - along);
+                float hi = min(halfChord, distanceToSurface - along);
+                if (hi > lo) {
+                    float width = radius + 0.18 + 0.32 * gust;
+                    float h = sqrt(d2 + width * width);
+                    float integral = (atan(hi / h) - atan(lo / h)) / h;
+                    vec3 p = ray * (along + clamp(0.0, lo, hi));
+                    float snow = iceNoise((p.xz + SnowOffset) * 0.68 + p.y * vec2(1.4, -0.8));
+                    float density = (0.055 + 0.15 * gust) * (1.0 + gust * (snow - 0.5) * 0.85);
+                    scatter = integral * density * (1.0 - smoothstep(0.0, reach * reach, d2))
+                            * exp(-0.49 * opticalDepth);
+                }
+            }
+            glow += color * fadeOut * (direct + scatter);
         }
         if (strength == 0.0 || transmission == 0.0) continue;
         vec3 toLamp = lamp - surface;

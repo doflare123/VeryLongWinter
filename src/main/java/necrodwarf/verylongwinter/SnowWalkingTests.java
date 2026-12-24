@@ -15,6 +15,43 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(VeryLongWinter.MODID)
 @PrefixGameTestTemplate(false)
 public final class SnowWalkingTests {
+    @GameTest(template = "snow_walk")
+    public static void climbOut(GameTestHelper test) {
+        int hits = SnowClimb.press(0, 23);
+        test.assertTrue(hits == 1 && SnowClimb.press(hits, 24) == 0, "Miss must clear streak");
+        test.assertTrue(SnowClimb.press(hits, 59) == 2, "Return sweep missed");
+        BlockPos base = new BlockPos(2, 1, 2);
+        test.setBlock(base, Blocks.SNOW_BLOCK);
+        test.setBlock(base.south(), Blocks.SNOW_BLOCK);
+        test.setBlock(base.west(), Blocks.STONE);
+        Player player = test.makeMockPlayer(GameType.SURVIVAL);
+        SnowWalking.setWinter(player, true);
+        BlockPos pos = test.absolutePos(base);
+        player.setYRot(0);
+        player.setPos(pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5);
+        player.move(MoverType.SELF, new Vec3(0, -.5, 0));
+        test.assertTrue(SnowWalking.sink(player, pos, 5), "Failed to sink");
+        player.move(MoverType.SELF, new Vec3(0, -1, 0));
+        var pocket = player.getData(VeryLongWinter.POCKET);
+        var path = SnowClimb.plan(player, pocket);
+        test.assertTrue(path.end().equals(path.start().add(0, pocket.rim() - player.getY(), 1)), "Wrong exit");
+        test.setBlock(base.south().above(), Blocks.STONE);
+        test.assertTrue(SnowClimb.plan(player, pocket).end().x == player.getX() - 1, "Didn't avoid wall");
+        test.setBlock(base.west().above(), Blocks.STONE);
+        test.setBlock(base.north().above(), Blocks.STONE);
+        test.setBlock(base.east().above(), Blocks.STONE);
+        test.assertTrue(SnowClimb.plan(player, pocket).end().subtract(path.start()).horizontalDistance() == 0,
+                "No safe neighbor");
+        test.setBlock(base.south().above(), Blocks.AIR);
+        for (int tick = 1; tick <= SnowClimb.DURATION; tick++) {
+            player.move(MoverType.SELF, path.at(tick).subtract(player.position()));
+            SnowWalking.tick(new PlayerTickEvent.Post(player));
+        }
+        player.move(MoverType.SELF, new Vec3(0, -.08, 0));
+        test.assertTrue(!player.hasData(VeryLongWinter.POCKET) && player.position().distanceTo(path.end()) < .001,
+                "Climb did not finish on the next block");
+        test.succeed();
+    }
     @GameTest(template = "snow_walk", skyAccess = true)
     public static void ledgeLandings(GameTestHelper test) {
         BlockPos base = new BlockPos(2, 1, 2);

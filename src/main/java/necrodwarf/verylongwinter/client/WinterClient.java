@@ -133,7 +133,7 @@ public final class WinterClient {
             wind = new WindLoop();
             mc.getSoundManager().play(wind);
         }
-        LIGHTS.tick(level, eye);
+        LIGHTS.tick(level, eye, weather);
         if (!submerged) snow(level, eye);
     }
 

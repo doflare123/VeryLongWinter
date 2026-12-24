@@ -71,7 +71,12 @@ final class WinterLights {
                 Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
                 center = center.add(-.27 * facing.getStepX(), .2, -.27 * facing.getStepZ());
             } else if (state.is(Blocks.LANTERN) || state.is(Blocks.SOUL_LANTERN)) {
-                center = center.add(0, state.getValue(BlockStateProperties.HANGING) ? .06 : -.19, 0);
+                // The hanging lantern body spans model pixels 1..8.
+                if (state.getValue(BlockStateProperties.HANGING)) {
+                    center = Vec3.atBottomCenterOf(pos).add(0, 4.5 / 16, 0);
+                } else {
+                    center = center.add(0, -.19, 0);
+                }
             } else if (state.is(Blocks.TORCH) || state.is(Blocks.SOUL_TORCH)) {
                 center = center.add(0, .17, 0);
             }
@@ -93,6 +98,7 @@ final class WinterLights {
     private final Matrix4f clipToLocal = new Matrix4f();
     private Vec3 camera;
     private boolean submerged;
+    private double driftX, driftZ;
 
     // Capture the exact terrain projection (including walking bob and FOV) and eye together.
     void capture(RenderLevelStageEvent frame) {
@@ -113,7 +119,9 @@ final class WinterLights {
         nearby.clear();
     }
 
-    void tick(ClientLevel level, BlockPos eye) {
+    void tick(ClientLevel level, BlockPos eye, Storm weather) {
+        driftX += weather.driftX();
+        driftZ += weather.driftZ();
         if (world == level && level.getGameTime() - lastScan < 4 && eye.distManhattan(origin.offset(16, 8, 16)) < 4) return;
         lastScan = level.getGameTime();
         world = level;
@@ -192,6 +200,7 @@ final class WinterLights {
             Vec3 hit = world.clip(new ClipContext(eye, target, ClipContext.Block.COLLIDER,
                     ClipContext.Fluid.NONE, player)).getLocation();
             Vec3 offset = hit.lerp(eye, .08).subtract(camera);
+            if (player == mc.player) offset = SnowEscape.lampLight(main, partial, camera, offset);
             Kind lamp = Kind.LAMP;
             positions[count].set((float) offset.x, (float) offset.y, (float) offset.z, lamp.radius);
             colors[count++].set(lamp.red * 1.45f, lamp.green * 1.45f, lamp.blue * 1.45f, 0);
@@ -213,6 +222,8 @@ final class WinterLights {
         pass.getUniformSafe("Submerged").setInt(submerged ? 1 : 0);
         river.upload(pass, camera, time, weather.gust());
         if (count > 0) {
+            pass.getUniformSafe("SnowOffset").setVector((float) (camera.x - driftX - partial * weather.driftX()),
+                    (float) (camera.z - driftZ - partial * weather.driftZ()));
             pass.getUniformSafe("LampPos").setVectors(positions);
             pass.getUniformSafe("LampColor").setVectors(colors);
             pass.getUniformSafe("SolidRows").setIVectors(solids);

@@ -115,7 +115,7 @@ public final class SnowWalking {
                 && !player.isSpectator() && !player.getAbilities().flying && !player.isFallFlying();
     }
 
-    private static double floor(Player player, BlockPos pos, BlockState state, boolean compressed) {
+    static double floor(Player player, BlockPos pos, BlockState state, boolean compressed) {
         int layers = SnowDepth.layers(state);
         if (!compressed) return pos.getY() + layers / 8.0 - (state.is(Blocks.SNOW) ? 0.125 : 0);
         int thickness = thickness(player.level(), pos, layers);
