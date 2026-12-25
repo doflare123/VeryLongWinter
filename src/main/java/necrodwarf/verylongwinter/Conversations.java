@@ -95,12 +95,15 @@ public final class Conversations {
         return ACTIVE.values().stream().anyMatch(session -> session.npc == npc);
     }
 
-    static void open(ServerPlayer player, WinterNpc npc) {
-        if (!ACTIVE.containsKey(player) && !busy(npc) && npc.action() == WinterNpc.Action.IDLE
-                && valid(player, npc) && player.distanceToSqr(npc) <= 16) new Conversations(player, npc);
+    public static boolean canTalk(Player player, WinterNpc npc) {
+        return npc.available() && player.distanceToSqr(npc) <= 16 && valid(player, npc);
     }
 
-    private static boolean valid(ServerPlayer player, WinterNpc npc) {
+    static void open(ServerPlayer player, WinterNpc npc) {
+        if (!ACTIVE.containsKey(player) && !busy(npc) && canTalk(player, npc)) new Conversations(player, npc);
+    }
+
+    private static boolean valid(Player player, WinterNpc npc) {
         return player.isAlive() && !player.isSpectator() && npc.isAlive() && player.level() == npc.level()
                 && player.distanceToSqr(npc) <= 36 && player.hasLineOfSight(npc);
     }

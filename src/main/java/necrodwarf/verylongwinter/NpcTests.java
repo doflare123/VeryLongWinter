@@ -5,6 +5,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -35,6 +36,23 @@ public final class NpcTests {
             test.assertTrue(npc.stance() == WinterNpc.Stance.STAND, "still seated");
             test.assertTrue(test.getBlockState(pos).getValue(LeverBlock.POWERED), "failed to approach lever");
         });
+    }
+
+    @GameTest(template = "snow_walk")
+    public static void talkAvailability(GameTestHelper test) {
+        var npc = setup(test);
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(npc.position().add(0, 0, 2));
+        test.assertTrue(Conversations.canTalk(player, npc), "nearby NPC unavailable");
+        npc.playScene(player, WinterNpc.Action.IDLE, 0, 0);
+        test.assertTrue(!Conversations.canTalk(player, npc), "NPC waiting for a reply looks free");
+        npc.stopTask();
+        player.setPos(npc.position().add(0, 0, 5));
+        test.assertTrue(!Conversations.canTalk(player, npc), "distant NPC available");
+        player.setPos(npc.position().add(0, 0, 2));
+        test.setBlock(BASE.south().above(2), Blocks.STONE);
+        test.assertTrue(!Conversations.canTalk(player, npc), "NPC visible through wall");
+        test.succeed();
     }
 
     @GameTest(template = "snow_walk")

@@ -1,6 +1,7 @@
 package necrodwarf.verylongwinter.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import necrodwarf.verylongwinter.Conversations;
 import necrodwarf.verylongwinter.Conversations.Input;
 import necrodwarf.verylongwinter.Conversations.Op;
 import necrodwarf.verylongwinter.VeryLongWinter;
@@ -8,6 +9,7 @@ import necrodwarf.verylongwinter.WinterNpc;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.api.distmarker.Dist;
@@ -38,16 +40,75 @@ public final class DialogueClient {
         if (Minecraft.getInstance().getConnection() != null) PacketDistributor.sendToServer(new Input(op, id, value));
     }
 
+    private static WinterNpc target;
+
+    private static WinterNpc findTarget(Minecraft mc) {
+        var player = mc.player;
+        if (player == null || mc.screen != null || SnowEscape.locked() || mc.getCameraEntity() != player) return null;
+        if (mc.hitResult instanceof EntityHitResult hit) {
+            return hit.getEntity() instanceof WinterNpc npc && Conversations.canTalk(player, npc) ? npc : null;
+        }
+        if (TALK.isUnbound()) return null;
+        var look = player.getLookAngle();
+        var eye = player.getEyePosition();
+        WinterNpc best = null;
+        double alignment = .95;
+        for (var npc : player.level().getEntitiesOfClass(WinterNpc.class, player.getBoundingBox().inflate(4))) {
+            double score = Math.max(look.dot(npc.getEyePosition().subtract(eye).normalize()),
+                    look.dot(npc.getBoundingBox().getCenter().subtract(eye).normalize()));
+            if (score > alignment && Conversations.canTalk(player, npc)) {
+                best = npc;
+                alignment = score;
+            }
+        }
+        return best;
+    }
+
     @SubscribeEvent public static void input(ClientTickEvent.Pre event) {
         var mc = Minecraft.getInstance();
+        target = findTarget(mc);
         if (mc.player == null || mc.screen != null || SnowEscape.locked()) return;
-        if (TALK.consumeClick() && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof WinterNpc npc) {
+        if (TALK.consumeClick() && target != null) {
             if (TALK.getKey().equals(mc.options.keySwapOffhand.getKey())) {
                 while (mc.options.keySwapOffhand.consumeClick()) { /* owned by this interaction */ }
             }
-            send(Op.OPEN, 0, npc.getId());
+            send(Op.OPEN, 0, target.getId());
         } else if (HISTORY.consumeClick()) send(Op.HISTORY, 0, 0);
         else if (JOURNAL.consumeClick()) send(Op.JOURNAL, 0, 0);
+    }
+
+    private static Component talkKey() {
+        if (TALK.isUnbound()) return Component.translatable("verylongwinter.right_click");
+        var binding = TALK.getKey();
+        int code = binding.getValue();
+        if (binding.getType() == InputConstants.Type.KEYSYM && code >= GLFW.GLFW_KEY_A && code <= GLFW.GLFW_KEY_Z)
+            return Component.literal(Character.toString(code));
+        return TALK.getTranslatedKeyMessage();
+    }
+
+    @SubscribeEvent public static void hint(RenderGuiEvent.Post event) {
+        var mc = Minecraft.getInstance();
+        if (target == null || target.level() != mc.level || !target.isAlive() || mc.screen != null
+                || mc.options.hideGui || mc.getOverlay() != null) return;
+        var g = event.getGuiGraphics();
+        var font = mc.font;
+        var label = Component.translatable("verylongwinter.talk_hint");
+        var key = talkKey();
+        int width = Math.max(17, font.width(key) + 10);
+        int total = width + 6 + font.width(label);
+        int x = (g.guiWidth() - total) / 2;
+        int y = g.guiHeight() / 2 + 23;
+        int right = x + width;
+        // Stepped corners and a raised key face, drawn on the GUI pixel grid.
+        g.fill(x + 2, y + 1, x + total + 5, y + 16, 0x990f141a);
+        g.fill(x + total + 5, y + 3, x + total + 7, y + 14, 0x990f141a);
+        g.fill(x + 1, y, right - 1, y + 18, 0xff241f1b);
+        g.fill(x, y + 1, right, y + 17, 0xff241f1b);
+        g.fill(x + 1, y + 2, right - 1, y + 16, 0xff917758);
+        g.fill(x + 2, y + 1, right - 2, y + 14, 0xfffff1cf);
+        g.fill(x + 2, y + 3, right - 2, y + 14, 0xffe6cfa4);
+        g.drawString(font, key, x + (width - font.width(key)) / 2, y + 4, 0xff30251b, false);
+        g.drawString(font, label, right + 6, y + 5, 0xffffeed2, true);
     }
 
     public static void receive(CompoundTag data) {

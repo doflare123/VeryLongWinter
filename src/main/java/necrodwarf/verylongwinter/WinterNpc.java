@@ -47,11 +47,11 @@ public final class WinterNpc extends PathfinderMob {
     private static final EntityDataAccessor<Integer> ACTION = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Long> START = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Integer> FROZEN = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> IN_SCENE = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.BOOLEAN);
     private BlockPos destination;
     private BlockState expected;
     private int remaining;
     private LivingEntity partner;
-    private boolean inScene;
 
     public WinterNpc(EntityType<? extends WinterNpc> type, Level level) {
         super(type, level);
@@ -66,12 +66,14 @@ public final class WinterNpc extends PathfinderMob {
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
         super.defineSynchedData(data);
-        data.define(ROLE, 0).define(STANCE, 0).define(ACTION, 0).define(START, 0L).define(FROZEN, -1);
+        data.define(ROLE, 0).define(STANCE, 0).define(ACTION, 0).define(START, 0L).define(FROZEN, -1)
+                .define(IN_SCENE, false);
     }
 
     public Role role() { return Role.values()[entityData.get(ROLE)]; }
     public Stance stance() { return Stance.values()[entityData.get(STANCE)]; }
     public Action action() { return Action.values()[entityData.get(ACTION)]; }
+    boolean available() { return action() == Action.IDLE && !entityData.get(IN_SCENE); }
     public long started() { return entityData.get(START); }
 
     @Override public Component getTypeName() {
@@ -104,7 +106,7 @@ public final class WinterNpc extends PathfinderMob {
     }
 
     public void stopTask() {
-        inScene = false;
+        entityData.set(IN_SCENE, false);
         entityData.set(FROZEN, -1);
         if (partner instanceof WinterNpc other && other.partner == this && other.action() == Action.LISTEN) {
             other.partner = null;
@@ -127,7 +129,7 @@ public final class WinterNpc extends PathfinderMob {
         partner = listener;
         int duration = Math.clamp(words.getString().length() * 2, 45, 160);
         begin(Action.SPEAK, duration);
-        if (listener instanceof WinterNpc other && other.action() == Action.IDLE && !other.inScene) {
+        if (listener instanceof WinterNpc other && other.available()) {
             other.partner = this;
             other.begin(Action.LISTEN, duration);
         }
@@ -142,7 +144,7 @@ public final class WinterNpc extends PathfinderMob {
     void playScene(Player player, Action action, int elapsed, int ticks) {
         stopTask();
         partner = player;
-        inScene = true;
+        entityData.set(IN_SCENE, true);
         begin(ticks == 0 ? Action.IDLE : action, ticks);
         entityData.set(START, level().getGameTime() - elapsed);
     }
@@ -190,7 +192,7 @@ public final class WinterNpc extends PathfinderMob {
 
     @Override protected void customServerAiStep() {
         super.customServerAiStep();
-        if (inScene) {
+        if (entityData.get(IN_SCENE)) {
             getLookControl().setLookAt(partner, 30, 30);
             return;
         }
