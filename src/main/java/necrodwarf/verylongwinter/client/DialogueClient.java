@@ -6,6 +6,8 @@ import necrodwarf.verylongwinter.Conversations.Input;
 import necrodwarf.verylongwinter.Conversations.Op;
 import necrodwarf.verylongwinter.VeryLongWinter;
 import necrodwarf.verylongwinter.WinterNpc;
+import necrodwarf.verylongwinter.HouseScene;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
@@ -41,6 +43,7 @@ public final class DialogueClient {
     }
 
     private static WinterNpc target;
+    private static HouseScene.Target house;
 
     private static WinterNpc findTarget(Minecraft mc) {
         var player = mc.player;
@@ -66,9 +69,12 @@ public final class DialogueClient {
 
     @SubscribeEvent public static void input(ClientTickEvent.Pre event) {
         var mc = Minecraft.getInstance();
-        target = findTarget(mc);
+        house = mc.player != null && mc.screen == null && !SnowEscape.locked()
+                && mc.hitResult instanceof BlockHitResult block && block.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK
+                ? HouseScene.target(mc.player,block.getBlockPos()) : null;
+        target = house == null ? findTarget(mc) : house.npc();
         if (mc.player == null || mc.screen != null || SnowEscape.locked()) return;
-        if (TALK.consumeClick() && target != null) {
+        if (TALK.consumeClick() && target != null && house == null) {
             if (TALK.getKey().equals(mc.options.keySwapOffhand.getKey())) {
                 while (mc.options.keySwapOffhand.consumeClick()) { /* owned by this interaction */ }
             }
@@ -92,8 +98,9 @@ public final class DialogueClient {
                 || mc.options.hideGui || mc.getOverlay() != null) return;
         var g = event.getGuiGraphics();
         var font = mc.font;
-        var label = Component.translatable("verylongwinter.talk_hint");
-        var key = talkKey();
+        var label = Component.translatable(house==null ? "verylongwinter.talk_hint"
+                : house.seat() ? "verylongwinter.sit" : "verylongwinter.knock");
+        var key = house==null ? talkKey() : Component.translatable("verylongwinter.right_click");
         int width = Math.max(17, font.width(key) + 10);
         int total = width + 6 + font.width(label);
         int x = (g.guiWidth() - total) / 2;
@@ -113,6 +120,10 @@ public final class DialogueClient {
 
     public static void receive(CompoundTag data) {
         var mc = Minecraft.getInstance();
+        if (data.contains("unread")) {
+            NotebookBadge.update(data.getInt("unread"));
+            return;
+        }
         if (data.contains("close") || data.contains("sync")) {
             if (mc.screen instanceof DialogueScreen screen) screen.control(data);
             return;
@@ -121,7 +132,7 @@ public final class DialogueClient {
             if (mc.screen instanceof DialogueScreen screen && screen.live()) screen.update(data);
             else send(Op.CLOSE, data.getInt("id"), 0);
         } else if (mc.screen == null && mc.player != null && mc.player.isAlive()) {
-            mc.setScreen(new DialogueScreen(data));
+            mc.setScreen(data.contains("entries") ? new NotebookScreen(data.getList("entries", 10)) : new DialogueScreen(data));
         } else if (data.contains("id")) send(Op.CLOSE, data.getInt("id"), 0);
     }
 
@@ -150,6 +161,7 @@ public final class DialogueClient {
     }
 
     @SubscribeEvent public static void hud(RenderGuiLayerEvent.Pre event) {
-        if (Minecraft.getInstance().screen instanceof DialogueScreen) event.setCanceled(true);
+        var screen = Minecraft.getInstance().screen;
+        if (screen instanceof DialogueScreen || screen instanceof NotebookScreen) event.setCanceled(true);
     }
 }

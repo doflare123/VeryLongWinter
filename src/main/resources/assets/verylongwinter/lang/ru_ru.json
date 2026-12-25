@@ -1,4 +1,7 @@
 {
+  "item.verylongwinter.notebook": "Записная книжка",
+  "verylongwinter.notebook.hint": "Откройте, чтобы перечитать свои мысли.",
+  "verylongwinter.notebook.entry": "Лист %s",
   "verylongwinter.dialogue.title": "Записи",
   "verylongwinter.dialogue.me": "Я",
   "verylongwinter.dialogue.empty": "Здесь пока нет записей.",
@@ -39,5 +42,7 @@
   "verylongwinter.toggle": "%s + %s — зажечь или погасить",
   "verylongwinter.pair": "Возьмите фонарь и флягу в разные руки.",
   "verylongwinter.refill": "Для заправки удерживайте %s (%s с).",
-  "verylongwinter.empty": "Керосин кончился"
+  "verylongwinter.empty": "Керосин кончился",
+  "verylongwinter.knock": "Постучать",
+  "verylongwinter.sit": "Сесть на лавку"
 }

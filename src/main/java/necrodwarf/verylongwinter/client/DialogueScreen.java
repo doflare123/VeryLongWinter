@@ -234,9 +234,10 @@ final class DialogueScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
+        if (!reading && live() && page.getString("node").equals("knock")) return;
         if (!live()) g.fill(0, 0, width, height, 0x880e1218);
         paper(g);
-        String heading = page.getBoolean("journal") ? ui("journal") : live() ? ui("talk") : ui("recent");
+        String heading = live() ? ui("talk") : ui("recent");
         String name = DialogueText.speaker(page);
         if (!name.isEmpty()) heading += "   /   " + name;
         label(g, font.plainSubstrByWidth(heading, w-100), x+15, y+6, RUST);
@@ -274,7 +275,7 @@ final class DialogueScreen extends Screen {
         }
         String hint = !live() ? ui("close") : reading ? ui("end") :
                 pending || wait > 0 || page.getBoolean("automatic") ? "…" :
-                !replies.isEmpty() ? ui("choose") :
+                !replies.isEmpty() ? ui("choose") + (replies.size()==3 ? " / 3" : "") :
                 page.getBoolean("last") ? ui("finish") : ui("next");
         label(g, hint, x+w-14-font.width(hint), bottom-13, RUST);
         label(g, "Esc", x+15, bottom-13, FAINT);

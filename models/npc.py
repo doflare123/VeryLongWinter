@@ -38,6 +38,14 @@ for side, sign in [("right", -1), ("left", 1)]:
         ("boot", -2, 6, -2, 4, 6, 4, "boot"),
         ("toe", -2, 10, -3, 4, 2, 1, "belt")])
 
+bones["rifle"] = ((-4,2,-2), [
+    ("walnut stock",-1,0,-9,2,3,10,"belt"),
+    ("lock",-1,0,-10,2,2,4,"boot"),
+    ("trigger",-.5,2,-9,1,1,1,"brass"),
+    ("forestock",-1,1,-15,2,1,5,"trim"),
+    ("barrels",-1,-.5,-23,2,1,16,"boot"),
+    ("sight",-.5,-1,-23,1,1,1,"brass")])
+
 def uid(key):
     return str(uuid5(NAMESPACE_URL, "verylongwinter/npc/"+key))
 
@@ -114,6 +122,7 @@ final class NpcGeometry {
         side = view == 1
         scale = 8 if view != 2 else 5
         for bone,a,b,c,w,h,d,u,v in sorted(parts,key=lambda p:100 if view == 2 and p[0] == "rightArm" else -p[1 if side else 3]):
+            if bone=="rifle" and (index or view==2): continue
             rect = (u+d,v+d,u+d+w,v+d+h) if not side else (u,v+d,u+d,v+d+h)
             face = atlas.crop(rect)
             if view == 2 and bone == "rightArm":

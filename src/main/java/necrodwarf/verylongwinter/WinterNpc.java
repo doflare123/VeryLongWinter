@@ -48,6 +48,20 @@ public final class WinterNpc extends PathfinderMob {
     private static final EntityDataAccessor<Long> START = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Integer> FROZEN = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> IN_SCENE = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<java.util.Optional<BlockPos>> HOME =
+            SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
+    private static final EntityDataAccessor<Boolean> INVITED = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> AIM = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.BOOLEAN);
+
+    public BlockPos home() { return entityData.get(HOME).orElse(null); }
+    void setHome(BlockPos pos) { entityData.set(HOME,java.util.Optional.of(pos)); }
+    public boolean invited() { return entityData.get(INVITED); }
+    void invite() { entityData.set(INVITED,true); }
+    public boolean aiming() { return entityData.get(AIM); }
+    void aim(boolean value) { entityData.set(AIM,value); }
+    void sitAtTable() { entityData.set(STANCE, Stance.SIT.ordinal()); }
+    @Override public boolean isPushable() { return home()==null && super.isPushable(); }
+
     private BlockPos destination;
     private BlockState expected;
     private int remaining;
@@ -66,6 +80,7 @@ public final class WinterNpc extends PathfinderMob {
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
         super.defineSynchedData(data);
+        data.define(HOME,java.util.Optional.empty()).define(INVITED,false).define(AIM,false);
         data.define(ROLE, 0).define(STANCE, 0).define(ACTION, 0).define(START, 0L).define(FROZEN, -1)
                 .define(IN_SCENE, false);
     }
@@ -106,6 +121,7 @@ public final class WinterNpc extends PathfinderMob {
     }
 
     public void stopTask() {
+        aim(false);
         entityData.set(IN_SCENE, false);
         entityData.set(FROZEN, -1);
         if (partner instanceof WinterNpc other && other.partner == this && other.action() == Action.LISTEN) {
@@ -236,6 +252,8 @@ public final class WinterNpc extends PathfinderMob {
 
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        if (home()!=null) tag.putLong("HouseDoor",home().asLong());
+        tag.putBoolean("Invited", invited());
         tag.putString("Role", role().name());
         tag.putString("Stance", stance().name());
     }
@@ -243,6 +261,8 @@ public final class WinterNpc extends PathfinderMob {
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         stopTask();
+        if (tag.contains("HouseDoor")) setHome(BlockPos.of(tag.getLong("HouseDoor")));
+        entityData.set(INVITED,tag.getBoolean("Invited"));
         entityData.set(ROLE, Role.HUNTER.name().equalsIgnoreCase(tag.getString("Role")) ? 1 : 0);
         for (Stance value : Stance.values()) {
             if (value.name().equalsIgnoreCase(tag.getString("Stance"))) pose(value);

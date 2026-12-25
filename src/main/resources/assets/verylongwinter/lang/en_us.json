@@ -1,4 +1,7 @@
 {
+  "item.verylongwinter.notebook": "Pocket notebook",
+  "verylongwinter.notebook.hint": "Use to reread your thoughts.",
+  "verylongwinter.notebook.entry": "Page %s",
   "verylongwinter.dialogue.title": "Notes",
   "verylongwinter.dialogue.me": "Me",
   "verylongwinter.dialogue.empty": "Nothing written here yet.",
@@ -39,5 +42,7 @@
   "verylongwinter.toggle": "%s + %s to light or extinguish",
   "verylongwinter.pair": "Hold the lantern and flask in opposite hands.",
   "verylongwinter.refill": "Hold %s for %s s to refuel.",
-  "verylongwinter.empty": "Out of kerosene"
+  "verylongwinter.empty": "Out of kerosene",
+  "verylongwinter.knock": "Knock",
+  "verylongwinter.sit": "Sit on bench"
 }

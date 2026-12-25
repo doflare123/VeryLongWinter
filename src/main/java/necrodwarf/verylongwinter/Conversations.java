@@ -2,8 +2,6 @@ package necrodwarf.verylongwinter;
 
 import necrodwarf.verylongwinter.client.DialogueClient;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -22,7 +20,7 @@ import java.util.Map;
 
 @EventBusSubscriber(modid = VeryLongWinter.MODID)
 public final class Conversations {
-    public enum Op { OPEN, HISTORY, JOURNAL, PAUSE, RESUME, ADVANCE, CLOSE }
+    public enum Op { OPEN, HISTORY, JOURNAL, PAUSE, RESUME, ADVANCE, CLOSE, READ }
 
     public record Input(Op op, int id, int value) implements CustomPacketPayload {
         static final Type<Input> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(VeryLongWinter.MODID, "dialogue_input"));
@@ -41,7 +39,7 @@ public final class Conversations {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("6")
+        event.registrar("8")
                 .playToServer(Input.TYPE, Input.CODEC, (input, context) -> handle((ServerPlayer) context.player(), input))
                 .playToClient(Page.TYPE, Page.CODEC, (page, context) -> DialogueClient.receive(page.data));
     }
@@ -50,6 +48,7 @@ public final class Conversations {
     private static int sequence;
     private final WinterNpc npc;
     private final Dialogue scene;
+    private final String entry;
     private int revision;
 
     private static CompoundTag child(CompoundTag parent, String key) {
@@ -57,22 +56,28 @@ public final class Conversations {
         return parent.getCompound(key);
     }
 
-    private static CompoundTag book(Player player) {
+    static CompoundTag book(Player player) {
         return child(child(player.getPersistentData(), Player.PERSISTED_NBT_TAG), "verylongwinter_dialogue");
     }
 
-    private Conversations(ServerPlayer player, WinterNpc npc) {
+    private static String sceneKey(WinterNpc npc, String entry) {
+        return npc.getUUID() + "_" + npc.role() + (entry == null ? "" : "_" + entry);
+    }
+
+    private Conversations(ServerPlayer player, WinterNpc npc, String entry) {
+        this.entry = entry;
         this.npc = npc;
         var book = book(player);
         var scenes = child(book, "scenes");
-        String key = npc.getUUID() + "_" + npc.role();
+        String key = sceneKey(npc,entry);
         if (scenes.getCompound(key).getBoolean("done")) scenes.remove(key);
         var progress = child(scenes, key);
         progress.putString("name", npc.hasCustomName() ? npc.getName().getString() : "");
         progress.putString("speaker", npc.role() == WinterNpc.Role.HUNTER
                 ? "entity.verylongwinter.hunter" : "entity.verylongwinter.npc");
         book.putString("recent", key);
-        scene = new Dialogue(npc.role(), progress, child(book, "journal"), player.clientInformation().language());
+        scene = new Dialogue(npc.role(), progress, child(book, "journal"), player.clientInformation().language(),
+                "settle".equals(entry) && npc.stance()==WinterNpc.Stance.SIT ? "name" : entry);
         ACTIVE.put(player, this);
         show(player);
     }
@@ -81,11 +86,16 @@ public final class Conversations {
         boolean continuation = revision != 0;
         revision = ++sequence;
         npc.playScene(player, scene.step().action(), scene.elapsed(), scene.remaining());
+        updateAim();
         var data = scene.view();
         data.putBoolean("continuation", continuation);
         data.putInt("id", revision);
         data.putInt("npc", npc.getId());
         send(player, data);
+    }
+
+    private void updateAim() {
+        if (entry != null) npc.aim(scene.step().id().equals("aim") || scene.step().id().equals("armed") && scene.elapsed()>=12);
     }
 
     private static void send(ServerPlayer player, CompoundTag data) {
@@ -97,11 +107,33 @@ public final class Conversations {
     }
 
     public static boolean canTalk(Player player, WinterNpc npc) {
-        return npc.available() && player.distanceToSqr(npc) <= 16 && valid(player, npc);
+        return (npc.home()==null || !npc.invited() && player.level().getBlockState(npc.home())
+                .getOptionalValue(net.minecraft.world.level.block.DoorBlock.OPEN).orElse(false))
+                && npc.available() && player.distanceToSqr(npc) <= 16 && valid(player, npc);
     }
 
     static void open(ServerPlayer player, WinterNpc npc) {
-        if (!ACTIVE.containsKey(player) && !busy(npc) && canTalk(player, npc)) new Conversations(player, npc);
+        if (!ACTIVE.containsKey(player) && !busy(npc) && canTalk(player, npc)) new Conversations(player, npc, npc.home()==null ? null : "knock");
+    }
+
+    static void visit(ServerPlayer player, HouseScene.Target hit) {
+        var npc = hit.npc();
+        if (ACTIVE.containsKey(player) || busy(npc) || !npc.available() || !player.isAlive() || player.isSpectator()) return;
+        String entry = hit.seat() ? "settle" : "knock";
+        if (Scenario.forRole(npc.role()).get(entry)==null) return;
+        if (hit.seat()) {
+            if (!HouseScene.sit(player,npc)) return;
+            var progress = book(player).getCompound("scenes").getCompound(sceneKey(npc,entry));
+            if (progress.getBoolean("done")) return;
+        }
+        new Conversations(player,npc,entry);
+    }
+
+    private boolean present(ServerPlayer player) {
+        if (entry==null) return valid(player,npc);
+        return npc.isAlive() && player.isAlive() && !player.isSpectator() && player.level()==npc.level()
+                && (entry.equals("settle") ? player.getVehicle() instanceof HouseScene.Seat
+                : npc.home().closerToCenterThan(player.position(),5));
     }
 
     private static boolean valid(Player player, WinterNpc npc) {
@@ -109,30 +141,43 @@ public final class Conversations {
                 && player.distanceToSqr(npc) <= 36 && player.hasLineOfSight(npc);
     }
 
+    private static void notifyReader(ServerPlayer player) {
+        var data = new CompoundTag();
+        data.putInt("unread", Notebook.unread(book(player).getCompound("journal")));
+        send(player, data);
+    }
+
+    @SubscribeEvent
+    public static void login(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) notifyReader(player);
+    }
+
+    static void readNotebook(ServerPlayer player) {
+        if (ACTIVE.containsKey(player) || !player.isAlive()) return;
+        var page = new CompoundTag();
+        page.put("entries", Notebook.entries(book(player).getCompound("journal")));
+        send(player, page);
+    }
+
     private static void handle(ServerPlayer player, Input input) {
         var session = ACTIVE.get(player);
         if (session == null) {
             if (input.op == Op.OPEN && player.level().getEntity(input.value) instanceof WinterNpc npc) open(player, npc);
-            if (input.op == Op.HISTORY || input.op == Op.JOURNAL) {
+            if (input.op == Op.JOURNAL) readNotebook(player);
+            if (input.op == Op.READ && Notebook.markRead(book(player).getCompound("journal"), input.value))
+                notifyReader(player);
+            if (input.op == Op.HISTORY) {
                 var book = book(player);
                 var page = new CompoundTag();
-                if (input.op == Op.HISTORY) {
-                    var recent = book.getCompound("scenes").getCompound(book.getString("recent"));
-                    page.putString("name", recent.getString("name"));
-                    page.putString("speaker", recent.getString("speaker"));
-                    page.put("lines", recent.getList("lines", 8).copy());
-                } else {
-                    var notes = book.getCompound("journal");
-                    var lines = new ListTag();
-                    notes.getAllKeys().stream().sorted().forEach(key -> lines.add(StringTag.valueOf("a" + notes.getString(key))));
-                    page.put("lines", lines);
-                    page.putBoolean("journal", true);
-                }
+                var recent = book.getCompound("scenes").getCompound(book.getString("recent"));
+                page.putString("name", recent.getString("name"));
+                page.putString("speaker", recent.getString("speaker"));
+                page.put("lines", recent.getList("lines", 8).copy());
                 send(player, page);
             }
             return;
         }
-        if (!valid(player, session.npc) || input.op == Op.CLOSE) {
+        if (!session.present(player) || input.op == Op.CLOSE) {
             session.close(player);
             return;
         }
@@ -142,11 +187,15 @@ public final class Conversations {
             case PAUSE, RESUME -> {
                 scene.paused = input.op == Op.PAUSE;
                 session.npc.freezeScene(scene.paused, scene.elapsed());
+                if (player.getVehicle() instanceof HouseScene.Seat seat) seat.pause(scene.paused);
             }
             case ADVANCE -> {
                 if (scene.advance(input.value)) {
-                    if (scene.progress.getBoolean("done")) session.close(player);
-                    else session.show(player);
+                    if (scene.progress.getBoolean("done")) {
+                        if ("knock".equals(session.entry)) session.npc.invite();
+                        session.close(player);
+                        notifyReader(player);
+                    } else session.show(player);
                 } else if (!scene.paused) {
                     var correction = new CompoundTag();
                     correction.putInt("sync", session.revision);
@@ -160,6 +209,7 @@ public final class Conversations {
 
     private void close(ServerPlayer player) {
         ACTIVE.remove(player);
+        if (player.getVehicle() instanceof HouseScene.Seat seat) seat.pause(false);
         npc.stopTask();
         var end = new CompoundTag();
         end.putInt("close", revision);
@@ -170,15 +220,25 @@ public final class Conversations {
     public static void tick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         var session = ACTIVE.get(player);
-        if (session == null) return;
-        if (!valid(player, session.npc)) {
+        if (session == null) {
+            if (player.tickCount % 20 == 0 && player.isAlive() && SnowWalking.walking(player)) {
+                var book = book(player);
+                int before = book.getCompound("journal").size();
+                Notebook.observe(player);
+                if (before != book.getCompound("journal").size()) notifyReader(player);
+            }
+            return;
+        }
+        if (!session.present(player)) {
             session.close(player);
             return;
         }
         var scene = session.scene;
         if (!scene.paused && scene.remaining() > 0) {
             scene.tick();
+            if (session.entry!=null) HouseScene.tick(session.npc,scene);
             if (scene.remaining() == 0) session.npc.playScene(player, WinterNpc.Action.IDLE, 0, 0);
+            session.updateAim();
         }
     }
 

@@ -2,6 +2,7 @@ package necrodwarf.verylongwinter.client;
 
 import foundry.veil.api.client.render.post.PostPipeline;
 import necrodwarf.verylongwinter.Storm;
+import necrodwarf.verylongwinter.HouseScene;
 import necrodwarf.verylongwinter.OilLamp;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.level.ClipContext;
@@ -30,6 +31,7 @@ import java.util.List;
 final class WinterLights {
     private enum Kind {
         LAMP(1.0f, .73f, .34f, 6.2f, .32f),
+        WINDOW(1.0f, .58f, .19f, 3.2f, .72f),
         TORCH(1.0f, .45f, .11f, 4.8f, .21f),
         FIRE(1.0f, .23f, .045f, 7.4f, .68f),
         SOUL(.15f, .82f, 1.0f, 5.2f, .29f);
@@ -57,6 +59,7 @@ final class WinterLights {
         float intensity(double t) {
             return switch (this) {
                 case LAMP -> .94f;
+                case WINDOW -> .34f;
                 case FIRE -> (float) (1.55 + .26 * Math.sin(t * 3.4) + .1 * Math.sin(t * 8.7) + .065 * Math.sin(t * 17));
                 case TORCH -> (float) (.97 + .13 * Math.sin(t * 11) + .095 * Math.sin(t * 18.3) + .055 * Math.sin(t * 26.1));
                 case SOUL -> (float) (.86 + .07 * Math.sin(t * 4.1));
@@ -147,13 +150,29 @@ final class WinterLights {
                 if (chunk == null) continue;
                 chunk.findBlocks(state -> Kind.of(state) != null, (block, state) -> {
                     if (block.closerThan(eye, GLOW_RADIUS) && state.getLightEmission(level, block) > 0) {
-                        nearby.add(Source.at(block, state, Kind.of(state)));
+                        Source source = Source.at(block, state, Kind.of(state));
+                        nearby.add(source);
+                        if (state.is(Blocks.LANTERN) && HouseScene.isTable(level.getBlockState(block.below())))
+                            windowLight(source);
                     }
                 });
             }
         }
         Vec3 center = Vec3.atCenterOf(eye);
         nearby.sort(Comparator.comparingDouble(s -> s.center.distanceToSqr(center)));
+    }
+
+    // Diffusion in the two front windows. Both lamp-to-pane and pane-to-eye rays
+    // must be clear. A boarded window or extinguished lamp contributes nothing.
+    private void windowLight(Source lamp) {
+        for (int dx : new int[]{-1,-5}) {
+            BlockPos pane = lamp.block.offset(dx,0,4);
+            var glass = world.getBlockState(pane);
+            if (!glass.is(Blocks.YELLOW_STAINED_GLASS)) continue;
+            var center = Vec3.atCenterOf(pane).add(0,.35,.36);
+            var window = new Source(pane,glass,center,Kind.WINDOW,0);
+            if (halo(lamp.center,window)!=0) nearby.add(window);
+        }
     }
 
     private static final class Transmission { boolean glass; }
@@ -209,6 +228,7 @@ final class WinterLights {
             if (count == positions.length) break;
             // Do not wait for the next volume scan when a block disappears or goes out.
             if (world.getBlockState(light.block) != light.state) continue;
+            if (light.kind==Kind.WINDOW && camera.z < light.center.z) continue;
             Vec3 offset = light.center.subtract(camera);
             float size = halo(camera, light);
             if (size == 0 && offset.lengthSqr() >= 225) continue;

@@ -17,6 +17,37 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class NpcTests {
     private static final BlockPos BASE = new BlockPos(2, 1, 2);
 
+    @GameTest(template = "snow_walk")
+    public static void pocketNotebook(GameTestHelper test) {
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var journal = new CompoundTag();
+        journal.putString("keeper.boots", "Старая запись");
+        Conversations.book(player).put("journal", journal);
+        test.setBlock(BASE, Blocks.ICE);
+        var pos = test.absolutePos(BASE);
+        player.setPos(pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5);
+        player.setOnGround(true);
+        Notebook.observe(player);
+        Notebook.observe(player);
+        test.assertTrue(player.getInventory().countItem(Notebook.ITEM.get()) == 1, "duplicate notebook");
+        test.assertTrue(journal.contains("road.ice"), "missing ice observation");
+        var saved = journal.copy();
+        Notebook.record(saved, "hunter.ditch");
+        Notebook.record(saved, "road.ice");
+        var entries = Notebook.entries(saved);
+        test.assertTrue(entries.size() == 3 && entries.equals(Notebook.entries(saved)), "reread changed journal");
+        test.assertTrue(entries.getCompound(0).getString("text").equals("Старая запись"), "legacy text lost");
+        test.assertTrue(entries.getCompound(1).getString("text").equals("road.ice"), "wrong order");
+        test.assertTrue(entries.getCompound(2).getString("text").equals("hunter.ditch"), "last entry lost");
+        test.assertTrue(Notebook.unread(saved) == 2, "old notes should start read");
+        test.assertTrue(Notebook.markRead(saved, entries.getCompound(2).getInt("unread")), "read failed");
+        var reload = saved.copy();
+        Notebook.record(reload, "hunter.ditch");
+        test.assertTrue(!Notebook.markRead(reload, 3) && Notebook.unread(reload) == 1, "read marker lost");
+        test.assertTrue(Notebook.markRead(reload, 2) && Notebook.unread(reload) == 0, "badge stuck");
+        test.succeed();
+    }
+
     private static WinterNpc setup(GameTestHelper test) {
         test.setBlock(BASE, Blocks.STONE);
         test.setBlock(BASE.east(), Blocks.STONE);

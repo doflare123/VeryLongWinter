@@ -59,11 +59,13 @@ final class Scenario {
         for (Step s : file.steps) {
             if (!valid(s.id) || nodes.put(s.id, s) != null || s.action == null || s.shot == null
                     || s.ticks < 1 || s.ticks > 1200 || s.localeTicks.values().stream().anyMatch(t -> t < 1 || t > 1200)
-                    || s.answers.size() == 1 || s.answers.size() > 2 || !s.answers.isEmpty() && (s.next != null || s.automatic)
+                    || s.answers.size() == 1 || s.answers.size() > 3 || !s.answers.isEmpty() && (s.next != null || s.automatic)
                     || s.event != null && (!valid(s.event) || s.next != null || !s.answers.isEmpty()))
                 throw new IllegalArgumentException("Invalid step " + prefix + s.id);
         }
-        checkPath(start, new HashSet<>(), new HashSet<>());
+        for (String id : List.of(start, "knock", "settle")) {
+            if (id.equals(start) || nodes.containsKey(id)) checkPath(id, new HashSet<>(), new HashSet<>());
+        }
     }
 
     private static boolean valid(String key) {

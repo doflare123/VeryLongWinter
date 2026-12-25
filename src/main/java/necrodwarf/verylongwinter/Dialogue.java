@@ -22,6 +22,10 @@ public final class Dialogue {
     }
 
     Dialogue(WinterNpc.Role role, CompoundTag progress, CompoundTag journal, String language) {
+        this(role,progress,journal,language,null);
+    }
+
+    Dialogue(WinterNpc.Role role, CompoundTag progress, CompoundTag journal, String language, String entry) {
         this.language = language;
         script = Scenario.forRole(role);
         this.progress = progress;
@@ -32,7 +36,7 @@ public final class Dialogue {
         current = script.get(saved);
         if (history.isEmpty() || current == null) {
             history.clear();
-            enter(script.start);
+            enter(entry == null ? script.start : entry);
         }
         progress.putString("node", current.id());
         progress.remove("step");
@@ -71,7 +75,7 @@ public final class Dialogue {
             else {
                 if (current.event() != null) {
                     String event = script.key(current.event());
-                    journal.putString(event, event);
+                    Notebook.record(journal, event);
                 }
                 progress.putBoolean("done", true);
             }

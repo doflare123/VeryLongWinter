@@ -39,7 +39,10 @@ public final class VeryLongWinter {
 
     public VeryLongWinter(IEventBus bus) {
         OilLamp.register(bus);
+        Notebook.register(bus);
         WinterNpc.register(bus);
+        HouseScene.BLOCKS.register(bus);
+        HouseScene.TYPES.register(bus);
         ATTACHMENTS.register(bus);
         bus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("5")
                 .playToServer(Snowfall.Mode.TYPE, Snowfall.Mode.STREAM, (mode, context) ->

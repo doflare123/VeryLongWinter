@@ -47,6 +47,14 @@ final class NpcGeometry {
                 .texOffs(75, 52).addBox(-2F, 6F, -2F, 4F, 6F, 4F)
                 .texOffs(92, 52).addBox(-2F, 10F, -3F, 4F, 2F, 1F)
                 , PartPose.offset(2, 12, 0));
+        root.addOrReplaceChild("rifle", CubeListBuilder.create()
+                .texOffs(103, 52).addBox(-1F, 0F, -9F, 2F, 3F, 10F)
+                .texOffs(0, 66).addBox(-1F, 0F, -10F, 2F, 2F, 4F)
+                .texOffs(13, 66).addBox(-0.5F, 2F, -9F, 1F, 1F, 1F)
+                .texOffs(18, 66).addBox(-1F, 1F, -15F, 2F, 1F, 5F)
+                .texOffs(33, 66).addBox(-1F, -0.5F, -23F, 2F, 1F, 16F)
+                .texOffs(70, 66).addBox(-0.5F, -1F, -23F, 1F, 1F, 1F)
+                , PartPose.offset(-4, 2, -2));
         return LayerDefinition.create(mesh, 128, 128);
     }
 }

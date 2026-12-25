@@ -85,6 +85,100 @@
         "ru_ru": 110
       },
       "event": "crossing"
+    },
+    {
+      "id": "knock",
+      "action": "WALK",
+      "ticks": 88,
+      "shot": "WIDE",
+      "automatic": true,
+      "next": "who"
+    },
+    {
+      "id": "who",
+      "action": "SPEAK",
+      "ticks": 76,
+      "shot": "NORMAL",
+      "answers": [
+        {
+          "id": "cold",
+          "next": "open"
+        },
+        {
+          "id": "dare",
+          "next": "open"
+        },
+        {
+          "id": "death",
+          "next": "armed"
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "action": "REACH",
+      "ticks": 24,
+      "shot": "WIDE",
+      "automatic": true,
+      "next": "invite"
+    },
+    {
+      "id": "armed",
+      "action": "REACH",
+      "ticks": 24,
+      "shot": "WIDE",
+      "automatic": true,
+      "next": "aim"
+    },
+    {
+      "id": "invite",
+      "action": "WAVE",
+      "ticks": 34,
+      "shot": "WIDE",
+      "automatic": true,
+      "next": "welcome"
+    },
+    {
+      "id": "welcome",
+      "action": "SPEAK",
+      "ticks": 87,
+      "shot": "NORMAL"
+    },
+    {
+      "id": "aim",
+      "action": "SPEAK",
+      "ticks": 97,
+      "shot": "NORMAL",
+      "next": "relent"
+    },
+    {
+      "id": "relent",
+      "action": "SPEAK",
+      "ticks": 110,
+      "shot": "NORMAL",
+      "next": "invite"
+    },
+    {
+      "id": "settle",
+      "action": "WALK",
+      "ticks": 100,
+      "shot": "WIDE",
+      "automatic": true,
+      "next": "name"
+    },
+    {
+      "id": "name",
+      "action": "SPEAK",
+      "ticks": 77,
+      "shot": "NORMAL",
+      "next": "road"
+    },
+    {
+      "id": "road",
+      "action": "SPEAK",
+      "ticks": 46,
+      "shot": "NORMAL",
+      "event": "shelter"
     }
   ]
 }
