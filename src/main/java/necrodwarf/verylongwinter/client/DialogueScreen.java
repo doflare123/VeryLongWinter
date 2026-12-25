@@ -32,8 +32,25 @@ final class DialogueScreen extends Screen {
     private boolean reading, pending, closed;
     private float focus, zoom = 1, targetZoom = 1;
 
+    private DialogueVoice voice;
+    private int duration;
+
+    private static String ui(String key) {
+        return Component.translatable("verylongwinter.dialogue." + key).getString();
+    }
+
+    private void stopVoice() {
+        if (voice != null) voice.cancel();
+        voice = null;
+    }
+
+    private void playVoice() {
+        if (live() && !reading && wait > 0 && page.contains("voice"))
+            voice = DialogueVoice.play(page.getString("voice"), Math.max(0, duration - wait));
+    }
+
     DialogueScreen(CompoundTag data) {
-        super(Component.literal("Записи"));
+        super(Component.literal(ui("title")));
         update(data);
     }
 
@@ -44,8 +61,10 @@ final class DialogueScreen extends Screen {
     private int id() { return page.getInt("id"); }
 
     void update(CompoundTag data) {
+        stopVoice();
         page = data;
         wait = data.getInt("wait");
+        duration = wait + page.getInt("elapsed");
         pending = false;
         selected = scroll = 0;
         if (live()) {
@@ -57,6 +76,7 @@ final class DialogueScreen extends Screen {
             if (reading) send(Op.PAUSE, id(), 0);
         }
         if (font != null) init();
+        playVoice();
     }
 
     void control(CompoundTag data) {
@@ -73,6 +93,7 @@ final class DialogueScreen extends Screen {
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float partial) {}
 
     @Override public void removed() {
+        stopVoice();
         if (live() && !closed) send(Op.CLOSE, id(), 0);
         closed = true;
     }
@@ -97,7 +118,7 @@ final class DialogueScreen extends Screen {
         bottom = height - 9;
         rows.clear();
         replies.clear();
-        String name = page.getString("name");
+        String name = DialogueText.speaker(page);
         var lines = page.getList("lines", Tag.TAG_STRING);
         for (int i = 0; i < lines.size(); i++) {
             String entry = lines.getString(i);
@@ -105,18 +126,18 @@ final class DialogueScreen extends Screen {
             boolean action = entry.startsWith("a"), mine = entry.startsWith("p");
             if (!rows.isEmpty()) rows.add(new Row(null, 0, 0));
             int indent = mine ? 14 : 0;
-            if (!action) rows.add(new Row(Component.literal(mine ? "Я" : name).withStyle(ChatFormatting.BOLD)
+            if (!action) rows.add(new Row(Component.literal(mine ? ui("me") : name).withStyle(ChatFormatting.BOLD)
                     .getVisualOrderText(), mine ? BLUE : RUST, indent));
-            var words = Component.literal((action ? "" : "— ") + entry.substring(1));
+            var words = Component.literal((action ? "" : "— ") + DialogueText.line(entry.substring(1)));
             if (action) words.withStyle(ChatFormatting.ITALIC);
             for (var line : font.split(words, w - 35 - indent))
                 rows.add(new Row(line, action ? FAINT : mine ? BLUE : INK, indent));
         }
-        if (rows.isEmpty()) rows.add(new Row(Component.literal("Здесь пока нет записей.").getVisualOrderText(), FAINT, 0));
+        if (rows.isEmpty()) rows.add(new Row(Component.literal(ui("empty")).getVisualOrderText(), FAINT, 0));
         int cursor = bottom - 21;
         var answers = page.getList("answers", Tag.TAG_STRING);
         for (int i = answers.size()-1; i >= 0; i--) {
-            var answer = font.split(Component.literal(answers.getString(i)), w - 49);
+            var answer = font.split(Component.literal(DialogueText.line(answers.getString(i))), w - 49);
             int size = answer.size() * LINE + 6;
             cursor -= size;
             replies.addFirst(new Reply(answer, cursor, size));
@@ -133,8 +154,13 @@ final class DialogueScreen extends Screen {
         if (pending) return;
         scroll = Mth.clamp(offset, 0, maxScroll);
         boolean pause = scroll > 0 || force;
-        if (live() && reading != pause) send(pause ? Op.PAUSE : Op.RESUME, id(), 0);
+        if (reading == pause) return;
         reading = pause;
+        if (live()) {
+            send(pause ? Op.PAUSE : Op.RESUME, id(), 0);
+            if (pause) stopVoice();
+            else playVoice();
+        }
     }
 
     @Override public boolean mouseScrolled(double mx, double my, double dx, double dy) {
@@ -210,11 +236,11 @@ final class DialogueScreen extends Screen {
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
         if (!live()) g.fill(0, 0, width, height, 0x880e1218);
         paper(g);
-        String heading = page.getBoolean("journal") ? "Путевые записи" : live() ? "Разговор" : "Последний разговор";
-        String name = page.getString("name");
+        String heading = page.getBoolean("journal") ? ui("journal") : live() ? ui("talk") : ui("recent");
+        String name = DialogueText.speaker(page);
         if (!name.isEmpty()) heading += "   /   " + name;
         label(g, font.plainSubstrByWidth(heading, w-100), x+15, y+6, RUST);
-        String mark = live() ? (reading ? "Пауза" : HISTORY.getTranslatedKeyMessage().getString()+"  История") : "Архив";
+        String mark = live() ? (reading ? ui("pause") : HISTORY.getTranslatedKeyMessage().getString()+"  "+ui("history")) : ui("archive");
         label(g, mark, x+w-13-font.width(mark), y+6, FAINT);
         g.enableScissor(x+10, textTop, x+w-10, textBottom);
         int py = textTop - maxScroll + scroll;
@@ -244,12 +270,12 @@ final class DialogueScreen extends Screen {
                 }
             }
         } else if (!replies.isEmpty()) {
-            label(g, "Вернитесь к вопросу, чтобы ответить.", x+15, textBottom+7, FAINT);
+            label(g, ui("back"), x+15, textBottom+7, FAINT);
         }
-        String hint = !live() ? "Закрыть" : reading ? "К последней строке  ·  End" :
+        String hint = !live() ? ui("close") : reading ? ui("end") :
                 pending || wait > 0 || page.getBoolean("automatic") ? "…" :
-                !replies.isEmpty() ? "Выбрать ответ  ·  1 / 2" :
-                page.getBoolean("last") ? "Завершить  ·  Enter" : "Далее  ·  Enter";
+                !replies.isEmpty() ? ui("choose") :
+                page.getBoolean("last") ? ui("finish") : ui("next");
         label(g, hint, x+w-14-font.width(hint), bottom-13, RUST);
         label(g, "Esc", x+15, bottom-13, FAINT);
     }

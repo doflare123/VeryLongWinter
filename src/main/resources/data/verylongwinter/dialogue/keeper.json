@@ -1,0 +1,90 @@
+{
+  "start": "look",
+  "steps": [
+    {
+      "id": "look",
+      "action": "LISTEN",
+      "shot": "WIDE",
+      "ticks": 56,
+      "automatic": true,
+      "next": "postman"
+    },
+    {
+      "id": "postman",
+      "action": "SPEAK",
+      "shot": "CLOSE",
+      "ticks": 100,
+      "localeTicks": {
+        "ru_ru": 100
+      },
+      "next": "wave"
+    },
+    {
+      "id": "wave",
+      "action": "WAVE",
+      "shot": "WIDE",
+      "ticks": 34,
+      "automatic": true,
+      "next": "question"
+    },
+    {
+      "id": "question",
+      "action": "SPEAK",
+      "shot": "CLOSE",
+      "ticks": 70,
+      "localeTicks": {
+        "ru_ru": 60
+      },
+      "answers": [
+        {
+          "id": "stay",
+          "next": "sleep"
+        },
+        {
+          "id": "ask_road",
+          "next": "chapel"
+        }
+      ]
+    },
+    {
+      "id": "sleep",
+      "action": "SPEAK",
+      "shot": "CLOSE",
+      "ticks": 110,
+      "localeTicks": {
+        "ru_ru": 110
+      },
+      "next": "spirit"
+    },
+    {
+      "id": "spirit",
+      "action": "SPEAK",
+      "shot": "NORMAL",
+      "ticks": 200,
+      "localeTicks": {
+        "ru_ru": 160
+      },
+      "event": "boots"
+    },
+    {
+      "id": "chapel",
+      "action": "SPEAK",
+      "shot": "CLOSE",
+      "ticks": 140,
+      "localeTicks": {
+        "ru_ru": 120
+      },
+      "next": "morning"
+    },
+    {
+      "id": "morning",
+      "action": "SPEAK",
+      "shot": "NORMAL",
+      "ticks": 110,
+      "localeTicks": {
+        "ru_ru": 110
+      },
+      "event": "crossing"
+    }
+  ]
+}

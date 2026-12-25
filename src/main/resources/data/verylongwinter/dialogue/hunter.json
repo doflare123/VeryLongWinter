@@ -1,0 +1,70 @@
+{
+  "start": "listen",
+  "steps": [
+    {
+      "id": "listen",
+      "action": "LISTEN",
+      "shot": "WIDE",
+      "ticks": 65,
+      "automatic": true,
+      "next": "tracks"
+    },
+    {
+      "id": "tracks",
+      "action": "SPEAK",
+      "shot": "CLOSE",
+      "ticks": 130,
+      "localeTicks": {
+        "ru_ru": 130
+      },
+      "next": "glove"
+    },
+    {
+      "id": "glove",
+      "action": "WAVE",
+      "shot": "WIDE",
+      "ticks": 34,
+      "automatic": true,
+      "next": "question"
+    },
+    {
+      "id": "question",
+      "action": "SPEAK",
+      "shot": "CLOSE",
+      "ticks": 60,
+      "localeTicks": {
+        "ru_ru": 60
+      },
+      "answers": [
+        {
+          "id": "ask",
+          "next": "lost"
+        },
+        {
+          "id": "road",
+          "next": "warning"
+        }
+      ]
+    },
+    {
+      "id": "lost",
+      "action": "SPEAK",
+      "shot": "NORMAL",
+      "ticks": 120,
+      "localeTicks": {
+        "ru_ru": 130
+      },
+      "event": "mittens"
+    },
+    {
+      "id": "warning",
+      "action": "SPEAK",
+      "shot": "NORMAL",
+      "ticks": 160,
+      "localeTicks": {
+        "ru_ru": 130
+      },
+      "event": "ditch"
+    }
+  ]
+}

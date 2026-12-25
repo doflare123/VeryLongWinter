@@ -68,10 +68,11 @@ public final class Conversations {
         String key = npc.getUUID() + "_" + npc.role();
         if (scenes.getCompound(key).getBoolean("done")) scenes.remove(key);
         var progress = child(scenes, key);
-        progress.putString("name", npc.hasCustomName() ? npc.getName().getString()
-                : npc.role() == WinterNpc.Role.HUNTER ? "Охотник" : "Старик");
+        progress.putString("name", npc.hasCustomName() ? npc.getName().getString() : "");
+        progress.putString("speaker", npc.role() == WinterNpc.Role.HUNTER
+                ? "entity.verylongwinter.hunter" : "entity.verylongwinter.npc");
         book.putString("recent", key);
-        scene = new Dialogue(npc.role(), progress, child(book, "journal"));
+        scene = new Dialogue(npc.role(), progress, child(book, "journal"), player.clientInformation().language());
         ACTIVE.put(player, this);
         show(player);
     }
@@ -118,6 +119,7 @@ public final class Conversations {
                 if (input.op == Op.HISTORY) {
                     var recent = book.getCompound("scenes").getCompound(book.getString("recent"));
                     page.putString("name", recent.getString("name"));
+                    page.putString("speaker", recent.getString("speaker"));
                     page.put("lines", recent.getList("lines", 8).copy());
                 } else {
                     var notes = book.getCompound("journal");

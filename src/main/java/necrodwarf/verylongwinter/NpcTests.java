@@ -56,6 +56,30 @@ public final class NpcTests {
     }
 
     @GameTest(template = "snow_walk")
+    public static void localizedDialogue(GameTestHelper test) {
+        var saved = new CompoundTag();
+        var oldLines = new net.minecraft.nbt.ListTag();
+        oldLines.add(net.minecraft.nbt.StringTag.valueOf("nСтарая запись"));
+        saved.put("lines", oldLines);
+        saved.putInt("step", 3);
+        saved.putInt("elapsed", 15);
+        var ru = new Dialogue(WinterNpc.Role.KEEPER, saved, new CompoundTag(), "ru_ru");
+        var en = new Dialogue(WinterNpc.Role.KEEPER, saved.copy(), new CompoundTag(), "en_us");
+        test.assertTrue(saved.getString("node").equals("question") && !saved.contains("step"), "legacy migration");
+        test.assertTrue(ru.remaining() == 45 && en.remaining() == 55, "localized speech length");
+        test.assertTrue(en.view().getString("voice").equals("keeper.question"), "wrong voice key");
+        test.assertTrue(ru.view().getList("lines", 8).size() == 1, "repeated on load");
+        while (ru.remaining() > 0) ru.tick();
+        test.assertTrue(ru.advance(1) && ru.step().id().equals("chapel"), "lost branch");
+        var lines = ru.view().getList("lines", 8);
+        test.assertTrue(lines.getString(1).equals("pkeeper.ask_road") && lines.getString(2).equals("nkeeper.chapel"),
+                "non-localizable history");
+        var hunter = new Dialogue(WinterNpc.Role.HUNTER, new CompoundTag(), new CompoundTag(), "en_us");
+        test.assertTrue(!hunter.view().contains("voice"), "narration must be silent");
+        test.succeed();
+    }
+
+    @GameTest(template = "snow_walk")
     public static void dialoguePause(GameTestHelper test) {
         var journal = new CompoundTag();
         var story = new Dialogue(WinterNpc.Role.KEEPER, new CompoundTag(), journal);
