@@ -55,6 +55,9 @@ final class DialogueScreen extends Screen {
     }
 
     boolean live() { return page.contains("id"); }
+    boolean knocking() { return live() && page.getString("node").equals("knock"); }
+    float cueTime(float partial) { return duration - wait + (reading || wait == 0 ? 0 : partial); }
+
     int npc() { return page.getInt("npc"); }
     float focus() { return focus; }
     float zoom() { return zoom; }
@@ -234,7 +237,7 @@ final class DialogueScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-        if (!reading && live() && page.getString("node").equals("knock")) return;
+        if (!reading && knocking()) return;
         if (!live()) g.fill(0, 0, width, height, 0x880e1218);
         paper(g);
         String heading = live() ? ui("talk") : ui("recent");

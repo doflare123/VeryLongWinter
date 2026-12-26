@@ -68,9 +68,24 @@ public final class HouseScene {
 
     public static boolean isTable(BlockState state) { return state.is(TABLE.get()); }
 
-    public record Target(WinterNpc npc, boolean seat) {}
+    public record Target(WinterNpc npc, boolean seat) {
+        boolean withinReach(Player player) {
+            if (seat) return true;
+            // The closed, north-facing door is flush with the south edge of the porch wall.
+            var door = npc.home();
+            double forward = player.getZ() - (door.getZ() + 1);
+            double sideways = player.getX() - (door.getX() + .5);
+            return forward >= 0 && Math.abs(player.getY() - door.getY()) <= .5
+                    && forward * forward + sideways * sideways <= .75 * .75;
+        }
+    }
 
     public static Target target(Player player, BlockPos pos) {
+        var hit = findFixture(player, pos);
+        return hit != null && hit.withinReach(player) ? hit : null;
+    }
+
+    private static Target findFixture(Player player, BlockPos pos) {
         Level level = player.level();
         var state = level.getBlockState(pos);
         boolean seat = state.is(BENCH.get());
@@ -87,12 +102,13 @@ public final class HouseScene {
 
     @SubscribeEvent public static void interact(PlayerInteractEvent.RightClickBlock event) {
         var player = event.getEntity();
-        var hit = target(player,event.getPos());
+        // Consume distant clicks too, or vanilla will open the door without a knock.
+        var hit = findFixture(player,event.getPos());
         if (hit == null) return;
         event.setCanceled(true);
-        event.setCancellationResult(InteractionResult.SUCCESS);
+        event.setCancellationResult(InteractionResult.CONSUME);
         if (event.getHand()==InteractionHand.MAIN_HAND && player instanceof ServerPlayer server
-                && player.canInteractWithBlock(event.getPos(),0)) Conversations.visit(server,hit);
+                && hit.withinReach(player) && player.canInteractWithBlock(event.getPos(),0)) Conversations.visit(server,hit);
     }
 
     static boolean sit(ServerPlayer player, WinterNpc npc) {
@@ -106,16 +122,19 @@ public final class HouseScene {
         return true;
     }
 
+    // Shared tick marks for the sound at the door and first-person wrist contacts.
+    public static final int FIRST_KNOCK = 10, SECOND_KNOCK = 17, LAST_KNOCK = 25;
+
     static void tick(WinterNpc npc, Dialogue scene) {
         var door = npc.home();
         Level level = npc.level();
         int t = scene.elapsed();
         switch (scene.step().id()) {
             case "knock" -> {
-                if (t==1 || t==7 || t==15)
+                if (t==FIRST_KNOCK || t==SECOND_KNOCK || t==LAST_KNOCK)
                     level.playSound(null,door,SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR,SoundSource.BLOCKS,.38F,1.15F);
-                if (t>=24 && t<=84) {
-                    move(npc,0,-5+(t-24)/15.0,0);
+                if (t>=36 && t<=96) {
+                    move(npc,0,-5+(t-36)/15.0,0);
                     if (t%12==0) level.playSound(null,npc.blockPosition(),SoundEvents.WOOD_STEP,SoundSource.NEUTRAL,.9F,.73F);
                 }
             }

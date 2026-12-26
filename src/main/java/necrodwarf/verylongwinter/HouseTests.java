@@ -23,6 +23,18 @@ public final class HouseTests {
         test.assertTrue(house.build() && !house.build(),"placement or overwrite guard");
         var npc = level.getEntitiesOfClass(WinterNpc.class,new AABB(door).inflate(7)).getFirst();
         test.assertTrue(door.equals(npc.home()),"door not bound");
+        var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var threshold = net.minecraft.world.phys.Vec3.atBottomCenterOf(door).add(0,0,.5);
+        for (var half : java.util.List.of(door, door.above())) {
+            player.setPos(threshold.add(0,0,1.5));
+            test.assertTrue(HouseScene.target(player,half)==null,"knock from the road");
+            player.setPos(threshold.add(0,0,.76));
+            test.assertTrue(HouseScene.target(player,half)==null,"knock beyond reach");
+            player.setPos(threshold.add(0,0,.75));
+            test.assertTrue(HouseScene.target(player,half)!=null,"knock at the threshold");
+            player.setPos(threshold.add(0,0,-.55));
+            test.assertTrue(HouseScene.target(player,half)==null,"knock from inside");
+        }
         test.assertTrue(level.getBlockState(door.offset(3,1,-4)).is(Blocks.LANTERN),"no lamp");
         var journal = new CompoundTag();
         for (int choice=0; choice<3; choice++) {

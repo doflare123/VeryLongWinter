@@ -89,7 +89,7 @@
     {
       "id": "knock",
       "action": "WALK",
-      "ticks": 88,
+      "ticks": 100,
       "shot": "WIDE",
       "automatic": true,
       "next": "who"

@@ -142,7 +142,10 @@ public final class DialogueClient {
         if (!(mc.screen instanceof DialogueScreen screen) || !screen.live() || mc.level == null
                 || !(mc.level.getEntity(screen.npc()) instanceof WinterNpc npc)) return;
         var camera = event.getCamera();
-        var delta = npc.getEyePosition(camera.getPartialTickTime()).subtract(camera.getPosition());
+        var point = screen.knocking() && npc.home() != null
+                ? net.minecraft.world.phys.Vec3.atBottomCenterOf(npc.home()).add(0, 1.65, .4)
+                : npc.getEyePosition(camera.getPartialTickTime());
+        var delta = point.subtract(camera.getPosition());
         float yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance()));
         float blend = screen.focus();
@@ -156,8 +159,11 @@ public final class DialogueClient {
         }
     }
 
-    @SubscribeEvent public static void hands(RenderHandEvent event) {
-        if (Minecraft.getInstance().screen instanceof DialogueScreen screen && screen.live()) event.setCanceled(true);
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    public static void hands(RenderHandEvent event) {
+        if (!(Minecraft.getInstance().screen instanceof DialogueScreen screen) || !screen.live()) return;
+        event.setCanceled(true);
+        if (screen.knocking()) KnockHand.render(event, screen.cueTime(event.getPartialTick()));
     }
 
     @SubscribeEvent public static void hud(RenderGuiLayerEvent.Pre event) {
