@@ -41,7 +41,7 @@ public final class WinterNpc extends PathfinderMob {
 
     public enum Role { KEEPER, HUNTER }
     public enum Stance { STAND, SIT, BOW }
-    public enum Action { IDLE, WALK, LISTEN, SPEAK, REACH, WAVE }
+    public enum Action { IDLE, WALK, LISTEN, SPEAK, REACH, WAVE, CROSS, SERVE, SMILE, BREAD, LOOK, RISE }
     private static final EntityDataAccessor<Integer> ROLE = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> STANCE = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ACTION = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
@@ -50,13 +50,18 @@ public final class WinterNpc extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> IN_SCENE = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<java.util.Optional<BlockPos>> HOME =
             SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
-    private static final EntityDataAccessor<Boolean> INVITED = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> VISIT = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> TEACHER = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> AIM = SynchedEntityData.defineId(WinterNpc.class, EntityDataSerializers.BOOLEAN);
 
     public BlockPos home() { return entityData.get(HOME).orElse(null); }
     void setHome(BlockPos pos) { entityData.set(HOME,java.util.Optional.of(pos)); }
-    public boolean invited() { return entityData.get(INVITED); }
-    void invite() { entityData.set(INVITED,true); }
+    public boolean teacher() { return entityData.get(TEACHER); }
+    void setTeacher() { entityData.set(TEACHER,true); }
+    public HouseScene.Stage stage() { return HouseScene.Stage.values()[entityData.get(VISIT)]; }
+    void stage(HouseScene.Stage stage) { entityData.set(VISIT,stage.ordinal()); }
+    void standUp() { entityData.set(STANCE, Stance.STAND.ordinal()); }
+    public boolean onTask() { return entityData.get(IN_SCENE); }
     public boolean aiming() { return entityData.get(AIM); }
     void aim(boolean value) { entityData.set(AIM,value); }
     void sitAtTable() { entityData.set(STANCE, Stance.SIT.ordinal()); }
@@ -80,7 +85,7 @@ public final class WinterNpc extends PathfinderMob {
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
         super.defineSynchedData(data);
-        data.define(HOME,java.util.Optional.empty()).define(INVITED,false).define(AIM,false);
+        data.define(HOME,java.util.Optional.empty()).define(VISIT,0).define(TEACHER,false).define(AIM,false);
         data.define(ROLE, 0).define(STANCE, 0).define(ACTION, 0).define(START, 0L).define(FROZEN, -1)
                 .define(IN_SCENE, false);
     }
@@ -253,7 +258,8 @@ public final class WinterNpc extends PathfinderMob {
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         if (home()!=null) tag.putLong("HouseDoor",home().asLong());
-        tag.putBoolean("Invited", invited());
+        tag.putInt("VisitStage", stage().ordinal());
+        tag.putBoolean("Teacher",teacher());
         tag.putString("Role", role().name());
         tag.putString("Stance", stance().name());
     }
@@ -262,7 +268,9 @@ public final class WinterNpc extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         stopTask();
         if (tag.contains("HouseDoor")) setHome(BlockPos.of(tag.getLong("HouseDoor")));
-        entityData.set(INVITED,tag.getBoolean("Invited"));
+        entityData.set(TEACHER,tag.getBoolean("Teacher"));
+        entityData.set(VISIT,Math.clamp(tag.contains("VisitStage") ? tag.getInt("VisitStage") :
+                tag.getBoolean("Invited") ? 1 : 0,0,HouseScene.Stage.values().length-1));
         entityData.set(ROLE, Role.HUNTER.name().equalsIgnoreCase(tag.getString("Role")) ? 1 : 0);
         for (Stance value : Stance.values()) {
             if (value.name().equalsIgnoreCase(tag.getString("Stance"))) pose(value);

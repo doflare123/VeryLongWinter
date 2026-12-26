@@ -55,6 +55,8 @@ final class DialogueScreen extends Screen {
     }
 
     boolean live() { return page.contains("id"); }
+    String node() { return page.getString("node"); }
+    boolean outside() { return page.getBoolean("outside"); }
     boolean knocking() { return live() && page.getString("node").equals("knock"); }
     float cueTime(float partial) { return duration - wait + (reading || wait == 0 ? 0 : partial); }
 
@@ -129,7 +131,7 @@ final class DialogueScreen extends Screen {
             boolean action = entry.startsWith("a"), mine = entry.startsWith("p");
             if (!rows.isEmpty()) rows.add(new Row(null, 0, 0));
             int indent = mine ? 14 : 0;
-            if (!action) rows.add(new Row(Component.literal(mine ? ui("me") : name).withStyle(ChatFormatting.BOLD)
+            if (!action) rows.add(new Row(Component.literal(mine ? ui("me") : entry.startsWith("t") ? DialogueText.line("keeper.alexey") : name).withStyle(ChatFormatting.BOLD)
                     .getVisualOrderText(), mine ? BLUE : RUST, indent));
             var words = Component.literal((action ? "" : "— ") + DialogueText.line(entry.substring(1)));
             if (action) words.withStyle(ChatFormatting.ITALIC);
@@ -237,11 +239,16 @@ final class DialogueScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-        if (!reading && knocking()) return;
+        if (!reading && live() && page.getBoolean("automatic") && switch (node()) {
+            case "knock","both","corner","sign","boots_turn","soup","settle","rise","rise_short",
+                    "quiet","wait","silence","mum","fire","icon","stove","serious","loss","hesitate",
+                    "wrap","leave","shut","invite","open","armed","close_book","bread" -> true;
+            default -> false;
+        }) return;
         if (!live()) g.fill(0, 0, width, height, 0x880e1218);
         paper(g);
         String heading = live() ? ui("talk") : ui("recent");
-        String name = DialogueText.speaker(page);
+        String name = page.getBoolean("teacher") ? DialogueText.line("keeper.alexey") : DialogueText.speaker(page);
         if (!name.isEmpty()) heading += "   /   " + name;
         label(g, font.plainSubstrByWidth(heading, w-100), x+15, y+6, RUST);
         String mark = live() ? (reading ? ui("pause") : HISTORY.getTranslatedKeyMessage().getString()+"  "+ui("history")) : ui("archive");
@@ -278,7 +285,7 @@ final class DialogueScreen extends Screen {
         }
         String hint = !live() ? ui("close") : reading ? ui("end") :
                 pending || wait > 0 || page.getBoolean("automatic") ? "…" :
-                !replies.isEmpty() ? ui("choose") + (replies.size()==3 ? " / 3" : "") :
+                !replies.isEmpty() ? ui("choose") + (replies.size()==4 ? " / 3 / 4" : replies.size()==3 ? " / 3" : "") :
                 page.getBoolean("last") ? ui("finish") : ui("next");
         label(g, hint, x+w-14-font.width(hint), bottom-13, RUST);
         label(g, "Esc", x+15, bottom-13, FAINT);

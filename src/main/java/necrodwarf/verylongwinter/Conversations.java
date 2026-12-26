@@ -48,6 +48,7 @@ public final class Conversations {
     private static int sequence;
     private final WinterNpc npc;
     private final Dialogue scene;
+    private final WinterNpc teacher;
     private final String entry;
     private int revision;
 
@@ -67,6 +68,7 @@ public final class Conversations {
     private Conversations(ServerPlayer player, WinterNpc npc, String entry) {
         this.entry = entry;
         this.npc = npc;
+        teacher = entry==null ? null : HouseScene.teacher(npc);
         var book = book(player);
         var scenes = child(book, "scenes");
         String key = sceneKey(npc,entry);
@@ -75,9 +77,15 @@ public final class Conversations {
         progress.putString("name", npc.hasCustomName() ? npc.getName().getString() : "");
         progress.putString("speaker", npc.role() == WinterNpc.Role.HUNTER
                 ? "entity.verylongwinter.hunter" : "entity.verylongwinter.npc");
+        if (entry!=null) progress.putString("name","Егор Матвеевич");
         book.putString("recent", key);
-        scene = new Dialogue(npc.role(), progress, child(book, "journal"), player.clientInformation().language(),
-                "settle".equals(entry) && npc.stance()==WinterNpc.Stance.SIT ? "name" : entry);
+        boolean fresh = !progress.contains("node");
+        scene = new Dialogue(npc.role(), progress, child(book, "journal"), player.clientInformation().language(),entry);
+        if (fresh && entry!=null && npc.stage().ordinal()>0) {
+            var previous = HouseScene.Stage.values()[npc.stage().ordinal()-1];
+            var prior = scenes.getCompound(sceneKey(npc,previous.entry));
+            progress.getList("lines",8).addAll(0,prior.getList("lines",8));
+        }
         ACTIVE.put(player, this);
         show(player);
     }
@@ -85,13 +93,26 @@ public final class Conversations {
     private void show(ServerPlayer player) {
         boolean continuation = revision != 0;
         revision = ++sequence;
-        npc.playScene(player, scene.step().action(), scene.elapsed(), scene.remaining());
+        play(player,scene.step().action());
         updateAim();
         var data = scene.view();
         data.putBoolean("continuation", continuation);
         data.putInt("id", revision);
-        data.putInt("npc", npc.getId());
+        data.putInt("npc",scene.teacher() && teacher!=null && !entry.equals("shut") ? teacher.getId() : npc.getId());
+        data.putBoolean("outside","shut".equals(entry));
         send(player, data);
+    }
+
+    private void play(ServerPlayer player, WinterNpc.Action action) {
+        var listen = scene.remaining()==0 ? WinterNpc.Action.IDLE : WinterNpc.Action.LISTEN;
+        npc.playScene(player,scene.teacher() ? listen : action,scene.elapsed(),scene.remaining());
+        if (teacher!=null) teacher.playScene(player,scene.teacher() || scene.step().id().equals("both")
+                ? action : listen,scene.elapsed(),scene.remaining());
+    }
+
+    private void stop() {
+        npc.stopTask();
+        if (teacher!=null) teacher.stopTask();
     }
 
     private void updateAim() {
@@ -103,23 +124,31 @@ public final class Conversations {
     }
 
     static boolean busy(WinterNpc npc) {
-        return ACTIVE.values().stream().anyMatch(session -> session.npc == npc);
+        return ACTIVE.values().stream().anyMatch(session -> session.npc == npc || session.teacher == npc);
     }
 
     public static boolean canTalk(Player player, WinterNpc npc) {
-        return (npc.home()==null || !npc.invited() && player.level().getBlockState(npc.home())
-                .getOptionalValue(net.minecraft.world.level.block.DoorBlock.OPEN).orElse(false))
+        return (npc.home()==null || !npc.teacher() && switch (npc.stage()) {
+            case ENTER, COAT, EXIT -> true;
+            default -> false;
+        })
                 && npc.available() && player.distanceToSqr(npc) <= 16 && valid(player, npc);
     }
 
     static void open(ServerPlayer player, WinterNpc npc) {
-        if (!ACTIVE.containsKey(player) && !busy(npc) && canTalk(player, npc)) new Conversations(player, npc, npc.home()==null ? null : "knock");
+        if (ACTIVE.containsKey(player) || busy(npc) || !canTalk(player,npc)) return;
+        if (npc.home()==null) new Conversations(player,npc,null);
+        else approach(player,npc,true);
     }
 
     static void visit(ServerPlayer player, HouseScene.Target hit) {
         var npc = hit.npc();
         if (ACTIVE.containsKey(player) || busy(npc) || !npc.available() || !player.isAlive() || player.isSpectator()) return;
-        String entry = hit.seat() ? "settle" : "knock";
+        if (npc.stage()==HouseScene.Stage.EXIT) {
+            approach(player,npc,true);
+            return;
+        }
+        String entry = npc.stage().entry;
         if (Scenario.forRole(npc.role()).get(entry)==null) return;
         if (hit.seat()) {
             if (!HouseScene.sit(player,npc)) return;
@@ -129,11 +158,42 @@ public final class Conversations {
         new Conversations(player,npc,entry);
     }
 
+    private static void approach(ServerPlayer player, WinterNpc npc, boolean manual) {
+        var stage = npc.stage();
+        var door = npc.home();
+        if (npc.teacher() || door==null || !npc.available() || busy(npc) || !player.isAlive() || player.isSpectator()) return;
+        boolean inside = player.getZ()<door.getZ() && player.getZ()>door.getZ()-8
+                && Math.abs(player.getX()-door.getX()-.5)<3.6 && Math.abs(player.getY()-door.getY())<1.6;
+        boolean near = door.closerToCenterThan(player.position(),3.2);
+        boolean eligible = switch (stage) {
+            case ENTER -> inside;
+            case COAT -> inside && near;
+            case EXIT -> near && player.getZ()>=door.getZ()+1.3;
+            case KNOCK -> manual;
+            default -> false;
+        };
+        if (!eligible || Scenario.forRole(npc.role()).get(stage.entry)==null) return;
+        var saved = book(player).getCompound("scenes").getCompound(sceneKey(npc,stage.entry));
+        if (!manual && saved.contains("node")) return;
+        new Conversations(player,npc,stage.entry);
+    }
+
+    private void finish(ServerPlayer player) {
+        if (entry==null) return;
+        if (entry.equals("inspect")) player.stopRiding();
+        if (entry.equals("shut")) {
+            var book = book(player);
+            var prior = book.getCompound("scenes").getCompound(sceneKey(npc,"inspect"));
+            HouseScene.remember(child(book,"journal"),prior.getString("opinion"));
+        }
+        npc.stage(HouseScene.Stage.values()[npc.stage().ordinal()+1]);
+    }
+
     private boolean present(ServerPlayer player) {
         if (entry==null) return valid(player,npc);
         return npc.isAlive() && player.isAlive() && !player.isSpectator() && player.level()==npc.level()
-                && (entry.equals("settle") ? player.getVehicle() instanceof HouseScene.Seat
-                : npc.home().closerToCenterThan(player.position(),5));
+                && (entry.equals("settle") || entry.equals("inspect") ? player.getVehicle() instanceof HouseScene.Seat
+                : npc.home().closerToCenterThan(player.position(),10));
     }
 
     private static boolean valid(Player player, WinterNpc npc) {
@@ -187,12 +247,13 @@ public final class Conversations {
             case PAUSE, RESUME -> {
                 scene.paused = input.op == Op.PAUSE;
                 session.npc.freezeScene(scene.paused, scene.elapsed());
+                if (session.teacher!=null) session.teacher.freezeScene(scene.paused,scene.elapsed());
                 if (player.getVehicle() instanceof HouseScene.Seat seat) seat.pause(scene.paused);
             }
             case ADVANCE -> {
                 if (scene.advance(input.value)) {
                     if (scene.progress.getBoolean("done")) {
-                        if ("knock".equals(session.entry)) session.npc.invite();
+                        session.finish(player);
                         session.close(player);
                         notifyReader(player);
                     } else session.show(player);
@@ -210,7 +271,7 @@ public final class Conversations {
     private void close(ServerPlayer player) {
         ACTIVE.remove(player);
         if (player.getVehicle() instanceof HouseScene.Seat seat) seat.pause(false);
-        npc.stopTask();
+        stop();
         var end = new CompoundTag();
         end.putInt("close", revision);
         send(player, end);
@@ -221,6 +282,12 @@ public final class Conversations {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         var session = ACTIVE.get(player);
         if (session == null) {
+            if (player.tickCount % 5 == 0) {
+                for (var host : player.level().getEntitiesOfClass(WinterNpc.class,player.getBoundingBox().inflate(10))) {
+                    approach(player,host,false);
+                    if (ACTIVE.containsKey(player)) return;
+                }
+            }
             if (player.tickCount % 20 == 0 && player.isAlive() && SnowWalking.walking(player)) {
                 var book = book(player);
                 int before = book.getCompound("journal").size();
@@ -236,8 +303,8 @@ public final class Conversations {
         var scene = session.scene;
         if (!scene.paused && scene.remaining() > 0) {
             scene.tick();
-            if (session.entry!=null) HouseScene.tick(session.npc,scene);
-            if (scene.remaining() == 0) session.npc.playScene(player, WinterNpc.Action.IDLE, 0, 0);
+            if (session.entry!=null) HouseScene.tick(session.npc,scene,player);
+            if (scene.remaining() == 0) session.play(player, WinterNpc.Action.IDLE);
             session.updateAim();
         }
     }
@@ -245,6 +312,6 @@ public final class Conversations {
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         var session = ACTIVE.remove(event.getEntity());
-        if (session != null) session.npc.stopTask();
+        if (session != null) session.stop();
     }
 }

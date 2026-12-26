@@ -39,7 +39,14 @@ final class NotebookScreen extends Screen {
             for (int start = 0; start < lines.size(); start += 10)
                 pages.add(new Leaf(i, heading, lines.subList(start, Math.min(start + 10, lines.size()))));
         }
-        page = Math.max(0, Math.min(first ? pages.size() - 1 : page, pages.size() - 1));
+        page = Math.max(0, Math.min(page,pages.size()-1));
+        if (first && !pages.isEmpty()) {
+            int initial = entries.size()-1;
+            for (int i=0;i<entries.size();i++) {
+                if (entries.getCompound(i).contains("unread")) { initial=i; break; }
+            }
+            page = startOf(initial);
+        }
         readCurrent();
     }
 
@@ -76,9 +83,14 @@ final class NotebookScreen extends Screen {
         return true;
     }
 
+    private int startOf(int entry) {
+        for (int i=0;i<pages.size();i++) if (pages.get(i).entry==entry) return i;
+        return -1;
+    }
+
     private int hovered(double mx, double my) {
         if (mx >= x - w + 9 && mx < x - 10 && my >= y + 36 && my < y + 36 + ROWS * 18)
-            return page / ROWS * ROWS + (int) ((my - y - 36) / 18);
+            return startOf(pages.get(page).entry / ROWS * ROWS + (int) ((my - y - 36) / 18));
         if (my >= y + 166 && my < y + 191) {
             if (mx >= x + 5 && mx < x + 37) return page - 1;
             if (mx >= x + w - 37 && mx < x + w - 5) return page + 1;
@@ -116,14 +128,17 @@ final class NotebookScreen extends Screen {
             return;
         }
         int hover = hovered(mx, my);
-        for (int i = page / ROWS * ROWS; i < pages.size() && i / ROWS == page / ROWS; i++) {
+        int active = pages.get(page).entry;
+        for (int i = active / ROWS * ROWS; i < entries.size() && i / ROWS == active / ROWS; i++) {
+            int first = startOf(i);
+            if (first<0) continue;
             int top = y + 36 + i % ROWS * 18;
-            if (i == page || i == hover) g.fill(l + 9, top, x - 10, top + 18, 0x2087382b);
-            if (i == page) g.fill(l + 9, top, l + 11, top + 18, RED);
-            if (entries.getCompound(pages.get(i).entry).contains("unread"))
+            if (i == active || first == hover) g.fill(l + 9, top, x - 10, top + 18, 0x2087382b);
+            if (i == active) g.fill(l + 9, top, l + 11, top + 18, RED);
+            if (entries.getCompound(i).contains("unread"))
                 NotebookBadge.ribbon(g, x - 19, top + 4);
-            String label = (i + 1) + ". " + pages.get(i).title;
-            g.drawString(font, font.plainSubstrByWidth(label, w - 36), l + 15, top + 5, i == page ? RED : INK, false);
+            String label = (i + 1) + ". " + pages.get(first).title;
+            g.drawString(font, font.plainSubstrByWidth(label, w - 36), l + 15, top + 5, i == active ? RED : INK, false);
         }
         var leaf = pages.get(page);
         g.drawString(font, font.plainSubstrByWidth(leaf.title, w - 40), x + 14, y + 13, RED, false);

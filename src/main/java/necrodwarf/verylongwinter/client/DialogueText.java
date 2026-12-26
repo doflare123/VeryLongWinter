@@ -52,7 +52,7 @@ public final class DialogueText {
     static String line(String key) {
         // Old saves contain the original sentence instead of a key.
         return translations.getOrDefault(locale(), Map.of()).getOrDefault(key,
-                translations.getOrDefault("en_us", Map.of()).getOrDefault(key, key));
+                translations.getOrDefault("en_us", Map.of()).getOrDefault(key, translations.getOrDefault("ru_ru", Map.of()).getOrDefault(key,key)));
     }
 
     static String speaker(CompoundTag page) {

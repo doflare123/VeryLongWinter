@@ -53,8 +53,12 @@ public final class Dialogue {
         elapsed = 0;
         progress.putString("node", next);
         progress.putInt("elapsed", 0);
-        history.add(StringTag.valueOf((current.action() == WinterNpc.Action.SPEAK ? "n" : "a") + script.key(next)));
+        String mark = "PLAYER".equals(current.speaker()) ? "p" :
+                current.action()!=WinterNpc.Action.SPEAK ? "a" : teacher() ? "t" : "n";
+        history.add(StringTag.valueOf(mark + script.key(next)));
     }
+
+    boolean teacher() { return "ALEXEY".equals(current.speaker()); }
 
     void tick() {
         if (!paused && remaining() > 0) progress.putInt("elapsed", ++elapsed);
@@ -68,6 +72,7 @@ public final class Dialogue {
             if (answer < 0 || answer >= current.answers().size()) return false;
             var choice = current.answers().get(answer);
             history.add(StringTag.valueOf("p" + script.key(choice.id())));
+            if (current.id().equals("opinion")) progress.putString("opinion", choice.id());
             enter(choice.next());
         } else {
             if (answer != (current.automatic() ? -2 : -1)) return false;
@@ -88,6 +93,7 @@ public final class Dialogue {
         var answers = new ListTag();
         for (var answer : step().answers()) answers.add(StringTag.valueOf(script.key(answer.id())));
         page.put("answers", answers);
+        page.putBoolean("teacher",teacher());
         page.putString("shot", current.shot().name());
         page.putBoolean("automatic", current.automatic());
         page.putBoolean("last", current.next() == null && answers.isEmpty());

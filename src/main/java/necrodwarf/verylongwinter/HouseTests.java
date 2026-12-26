@@ -21,7 +21,7 @@ public final class HouseTests {
             level.setBlockAndUpdate(p,Blocks.GRASS_BLOCK.defaultBlockState());
         var house = new Cottage(level,door);
         test.assertTrue(house.build() && !house.build(),"placement or overwrite guard");
-        var npc = level.getEntitiesOfClass(WinterNpc.class,new AABB(door).inflate(7)).getFirst();
+        var npc = level.getEntitiesOfClass(WinterNpc.class,new AABB(door).inflate(7),n -> !n.teacher()).getFirst();
         test.assertTrue(door.equals(npc.home()),"door not bound");
         var player = test.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var threshold = net.minecraft.world.phys.Vec3.atBottomCenterOf(door).add(0,0,.5);
@@ -58,14 +58,43 @@ public final class HouseTests {
             }
             ((DoorBlock)Blocks.SPRUCE_DOOR).setOpen(npc,level,level.getBlockState(door),door,false);
         }
-        var table = new Dialogue(npc.role(),new CompoundTag(),journal,"ru_ru","settle");
-        finish(npc,table);
-        test.assertTrue(npc.stance()==WinterNpc.Stance.SIT && npc.blockPosition().equals(door.offset(2,0,-5)),"missed bench");
-        test.assertTrue(table.advance(-2) && table.step().id().equals("name"),"name");
-        finish(npc,table);
-        test.assertTrue(table.advance(-1) && table.step().id().equals("road"),"road");
-        finish(npc,table);
-        test.assertTrue(table.advance(-1) && journal.size()==1,"journal");
+        test.assertTrue(HouseScene.teacher(npc)!=null,"missing teacher");
+        String[] opinions={"free","hungry","judge","back"};
+        for (int i=0;i<4;i++) {
+            var notes = new CompoundTag();
+            String chosen="";
+            boolean heard=false;
+            for (String entry : java.util.List.of("threshold","settle","inspect","return_door","shut")) {
+                var scene = new Dialogue(npc.role(),new CompoundTag(),notes,"ru_ru",entry);
+                while (!scene.progress.getBoolean("done")) {
+                    if (scene.step().id().equals("opinion")) {
+                        finish(npc,scene);
+                        test.assertTrue(scene.advance(i),"invalid opinion");
+                        scene = new Dialogue(npc.role(),scene.progress.copy(),notes,"ru_ru",entry);
+                        chosen=scene.progress.getString("opinion");
+                        continue;
+                    }
+                    if (scene.step().id().equals("grave")) heard=true;
+                    if (scene.step().id().equals("quiet")) {
+                        scene.paused=true;
+                        for (int n=0;n<100;n++) scene.tick();
+                        test.assertTrue(scene.elapsed()==0 && !scene.advance(-2),"pause skipped");
+                        scene.paused=false;
+                    }
+                    finish(npc,scene);
+                    if (scene.step().id().equals("settle"))
+                        test.assertTrue(npc.stance()==WinterNpc.Stance.SIT && npc.blockPosition().equals(door.offset(2,0,-5)),"missed bench");
+                    int answer=scene.step().answers().isEmpty() ? (scene.step().automatic()?-2:-1) : i%scene.step().answers().size();
+                    test.assertTrue(scene.advance(answer),"blocked: "+scene.step().id());
+                }
+            }
+            test.assertTrue(heard==(i%2==0),"optional story");
+            HouseScene.remember(notes,chosen);
+            var reload=notes.copy();
+            HouseScene.remember(reload,chosen);
+            test.assertTrue(reload.size()==2 && reload.contains("keeper.orders_"+opinions[i]) && reload.contains("keeper.worlds"),"journal");
+            test.assertTrue(!level.getBlockState(door).getValue(DoorBlock.OPEN),"door left open");
+        }
         test.succeed();
     }
 
@@ -74,6 +103,6 @@ public final class HouseTests {
     }
     private static void tick(WinterNpc npc, Dialogue d) {
         d.tick();
-        HouseScene.tick(npc,d);
+        HouseScene.tick(npc,d,null);
     }
 }

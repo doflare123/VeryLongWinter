@@ -44,5 +44,7 @@
   "verylongwinter.refill": "Для заправки удерживайте %s (%s с).",
   "verylongwinter.empty": "Керосин кончился",
   "verylongwinter.knock": "Постучать",
-  "verylongwinter.sit": "Сесть на лавку"
+  "verylongwinter.sit": "Сесть на лавку",
+  "verylongwinter.listen": "Прислушаться",
+  "verylongwinter.inspect": "Осмотреть стол"
 }

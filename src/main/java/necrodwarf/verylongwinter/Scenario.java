@@ -15,7 +15,7 @@ import java.util.*;
 final class Scenario {
     record Answer(String id, String next) {}
     record Step(String id, WinterNpc.Action action, Dialogue.Shot shot, int ticks,
-                Map<String, Integer> localeTicks, boolean automatic, String next, List<Answer> answers, String event) {
+                Map<String, Integer> localeTicks, boolean automatic, String next, List<Answer> answers, String event, String speaker) {
         Step {
             answers = answers == null ? List.of() : List.copyOf(answers);
             localeTicks = localeTicks == null ? Map.of() : Map.copyOf(localeTicks);
@@ -59,13 +59,13 @@ final class Scenario {
         for (Step s : file.steps) {
             if (!valid(s.id) || nodes.put(s.id, s) != null || s.action == null || s.shot == null
                     || s.ticks < 1 || s.ticks > 1200 || s.localeTicks.values().stream().anyMatch(t -> t < 1 || t > 1200)
-                    || s.answers.size() == 1 || s.answers.size() > 3 || !s.answers.isEmpty() && (s.next != null || s.automatic)
+                    || s.answers.size() == 1 || s.answers.size() > 4 || !s.answers.isEmpty() && (s.next != null || s.automatic)
                     || s.event != null && (!valid(s.event) || s.next != null || !s.answers.isEmpty()))
                 throw new IllegalArgumentException("Invalid step " + prefix + s.id);
         }
-        for (String id : List.of(start, "knock", "settle")) {
-            if (id.equals(start) || nodes.containsKey(id)) checkPath(id, new HashSet<>(), new HashSet<>());
-        }
+        var done = new HashSet<String>();
+        checkPath(start, new HashSet<>(), done);
+        for (String id : nodes.keySet()) checkPath(id, new HashSet<>(), done);
     }
 
     private static boolean valid(String key) {

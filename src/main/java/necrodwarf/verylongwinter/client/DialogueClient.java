@@ -99,7 +99,8 @@ public final class DialogueClient {
         var g = event.getGuiGraphics();
         var font = mc.font;
         var label = Component.translatable(house==null ? "verylongwinter.talk_hint"
-                : house.seat() ? "verylongwinter.sit" : "verylongwinter.knock");
+                : house.seat() ? (house.npc().stage()==HouseScene.Stage.TABLE ? "verylongwinter.inspect" : "verylongwinter.sit")
+                : house.npc().stage()==HouseScene.Stage.EXIT ? "verylongwinter.listen" : "verylongwinter.knock");
         var key = house==null ? talkKey() : Component.translatable("verylongwinter.right_click");
         int width = Math.max(17, font.width(key) + 10);
         int total = width + 6 + font.width(label);
@@ -142,9 +143,22 @@ public final class DialogueClient {
         if (!(mc.screen instanceof DialogueScreen screen) || !screen.live() || mc.level == null
                 || !(mc.level.getEntity(screen.npc()) instanceof WinterNpc npc)) return;
         var camera = event.getCamera();
-        var point = screen.knocking() && npc.home() != null
+        var point = (screen.knocking() || screen.outside()) && npc.home() != null
                 ? net.minecraft.world.phys.Vec3.atBottomCenterOf(npc.home()).add(0, 1.65, .4)
                 : npc.getEyePosition(camera.getPartialTickTime());
+        if (npc.home()!=null) {
+            var origin = net.minecraft.world.phys.Vec3.atBottomCenterOf(npc.home());
+            point = switch (screen.node()) {
+                case "boots_turn","turn","undress","dress" -> origin.add(1,.36,-1);
+                case "sign" -> origin.add(2.4,1.8,-6.2);
+                case "both" -> origin.add(1.5,1.25,-5);
+                case "inspect","close_book" -> origin.add(1,1.22,-4);
+                case "soup","finish_food" -> origin.add(2,1.3,-4);
+                case "icon" -> origin.add(3,2.4,-7);
+                case "stove","fire" -> origin.add(-2,1,-2);
+                default -> point;
+            };
+        }
         var delta = point.subtract(camera.getPosition());
         float yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance()));

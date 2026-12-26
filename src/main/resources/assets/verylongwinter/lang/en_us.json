@@ -44,5 +44,7 @@
   "verylongwinter.refill": "Hold %s for %s s to refuel.",
   "verylongwinter.empty": "Out of kerosene",
   "verylongwinter.knock": "Knock",
-  "verylongwinter.sit": "Sit on bench"
+  "verylongwinter.sit": "Sit on bench",
+  "verylongwinter.listen": "Listen",
+  "verylongwinter.inspect": "Inspect the table"
 }

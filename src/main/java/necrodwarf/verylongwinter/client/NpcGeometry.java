@@ -55,6 +55,15 @@ final class NpcGeometry {
                 .texOffs(33, 66).addBox(-1F, -0.5F, -23F, 2F, 1F, 16F)
                 .texOffs(70, 66).addBox(-0.5F, -1F, -23F, 1F, 1F, 1F)
                 , PartPose.offset(-4, 2, -2));
+        root.addOrReplaceChild("work", CubeListBuilder.create()
+                .texOffs(75, 66).addBox(-2F, -1F, -1F, 4F, 5F, 2F)
+                .texOffs(88, 66).addBox(-3F, 0F, -1F, 1F, 2F, 2F)
+                .texOffs(95, 66).addBox(-2F, 3F, -1F, 4F, 1F, 2F)
+                , PartPose.offset(0, 9, -7));
+        root.addOrReplaceChild("loaf", CubeListBuilder.create()
+                .texOffs(108, 66).addBox(-2F, 0F, -1F, 4F, 2F, 3F)
+                .texOffs(0, 84).addBox(-2F, -1F, -1F, 4F, 1F, 3F)
+                , PartPose.offset(0, 8, -8));
         return LayerDefinition.create(mesh, 128, 128);
     }
 }

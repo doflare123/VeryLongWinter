@@ -52,14 +52,31 @@ def uid(key):
 def bb(x, y, z):
     return [-x, 24-y, z]
 
-preview = Image.new("RGB", (640, 340), "#232935")
+preview = Image.new("RGB", (960, 340), "#232935")
 draw = ImageDraw.Draw(preview)
-for index, role in enumerate(["keeper", "hunter"]):
+for index, role in enumerate(["keeper", "hunter", "teacher"]):
     colors = dict(coat="#705041", trim="#48332a", belt="#412921", brass="#c49a5b",
                   fur="#b8a082", skin="#d69c75", nose="#bc745a", hair="#d0c5ae",
                   hat="#4a3631", pants="#524843", boot="#352e2e")
     if index:
         colors.update(coat="#465348", trim="#2d3934", hair="#563829", fur="#88705b", hat="#373731")
+    if role=="teacher":
+        colors.update(coat="#344052",trim="#242333",belt="#6a4636",fur="#e9ddc9",hair="#503225",skin="#e2aa82")
+        bones["head"] = ((0,0,0),[
+            ("face",-4,-8,-4,8,8,8,"skin"),
+            ("hair",-4.1,-8.4,-4.2,8,2,8,"hair"),
+            ("parting",-3,-6.8,-4.3,4,1,1,"hair"),
+            ("temple",-4.1,-7,-4.15,1,4,8,"hair"),
+            ("nape",-4,-7,3.2,8,5,1,"hair"),
+            ("nose",-1,-4,-4.6,2,2,1,"nose"),
+            ("nose bridge",-1,-5,-4.35,2,1,1,"boot")])
+        for x in (-4,1):
+            for y in (-6,-4): bones["head"][1].append((f"lens{x} {y}",x,y,-4.4,3,1,1,"belt"))
+        bones["jaw"]=((0,0,0),[("mouth",-1,-1,-4.1,2,1,1,"belt")])
+        bones["rifle"]=((0,0,0),[])
+    bones["work"]=((0,9,-7),[("pen",0,-4,0,1,6,1,"brass")] if index==2 else [
+        ("mitten",-2,-1,-1,4,5,2,"trim"),("thumb",-3,0,-1,1,2,2,"fur"),("ribbing",-2,3,-1,4,1,2,"fur")])
+    bones["loaf"]=((0,8,-8),[("crust",-2,0,-1,4,2,3,"belt"),("crumb",-2,-1,-1,4,1,3,"fur")])
     rng = random.Random(13)
     atlas = Image.new("RGBA", (128, 128))
     ink = ImageDraw.Draw(atlas)
@@ -122,6 +139,7 @@ final class NpcGeometry {
         side = view == 1
         scale = 8 if view != 2 else 5
         for bone,a,b,c,w,h,d,u,v in sorted(parts,key=lambda p:100 if view == 2 and p[0] == "rightArm" else -p[1 if side else 3]):
+            if bone in ("work","loaf") and view!=2: continue
             if bone=="rifle" and (index or view==2): continue
             rect = (u+d,v+d,u+d+w,v+d+h) if not side else (u,v+d,u+d,v+d+h)
             face = atlas.crop(rect)
@@ -132,6 +150,7 @@ final class NpcGeometry {
             preview.paste(face.resize((face.width*scale,h*scale),Image.Resampling.NEAREST),
                           (round(x),round(300+(b-24)*scale)))
     draw.text((32+320*index,311),role.upper(),fill="#e1ceb2")
-java.write_text("\n".join(lines)+"\n")
+    dest=java.with_name("TeacherGeometry.java") if index==2 else java
+    dest.write_text(("\n".join(lines)+"\n").replace("NpcGeometry",dest.stem))
 preview.save(source/"npc-preview.png")
 
